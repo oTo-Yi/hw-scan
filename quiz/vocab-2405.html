@@ -97,6 +97,21 @@ window.SILENT_UNLOCK = 'data:audio/wav;base64,UklGRqQCAABXQVZFZm10IBAAAAABAAEAQB
     #feedback { font-size: 14px; }
     #result-score { font-size: 30px; }
   }
+
+/* ===== 语法填空加试题 ===== */
+#grammar-extra{width:100%;max-width:640px;margin:16px auto 0;}
+.gf-card{background:#fff;border-radius:22px;padding:24px;box-shadow:0 6px 24px rgba(0,0,0,.12);text-align:center;}
+.gf-title{font-size:20px;color:#374151;font-weight:700;margin-bottom:14px;}
+.gf-sentence{font-size:22px;color:#1f2937;line-height:2.0;font-weight:500;margin-bottom:8px;}
+.gf-blank{display:inline-block;min-width:120px;border-bottom:3px solid #dc2626;color:#dc2626;font-weight:700;padding:0 4px;}
+.gf-tip{font-size:14px;color:#6b7280;margin-bottom:14px;}
+#gf-input{width:180px;padding:10px 14px;font-size:18px;border:2px solid #d1d5db;border-radius:12px;text-align:center;margin-right:8px;}
+#gf-input:focus{border-color:#3b82f6;outline:none;}
+#gf-check{padding:10px 24px;font-size:18px;font-weight:700;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border:none;border-radius:12px;cursor:pointer;}
+.gf-fb{font-size:16px;font-weight:700;margin-top:12px;min-height:24px;}
+.gf-ok{color:#16a34a;}
+.gf-wrong{color:#dc2626;}
+
 </style>
 </head>
 <body>
@@ -5503,6 +5518,35 @@ window.GAOKAO_SAMPLE = "data:audio/mpeg;base64,SUQzBAAAAAABIVRYWFgAAAASAAADbWFqb
 
   setTimeout(poll, 1000);
 })();
+</script>
+
+
+<!-- ═══════ 末尾加试题：语法填空（describe → description）═══════ -->
+<div id="grammar-extra">
+  <div class="gf-card">
+    <div class="gf-title">✍️ 加试题 · 语法填空（词性转换）</div>
+    <div class="gf-sentence">The article gives a vivid <span class="gf-blank">______</span> (describe) of the changes in the village.</div>
+    <div class="gf-tip">用括号内单词的正确形式填空 · A7 构词法（动词 → 名词）· 2017 高考真题高频考点</div>
+    <input id="gf-input" type="text" placeholder="输入答案" autocomplete="off" onkeydown="if(event.key==='Enter')checkGrammar()">
+    <button id="gf-check" onclick="checkGrammar()">🔍 核对</button>
+    <div id="gf-feedback" class="gf-fb"></div>
+  </div>
+</div>
+<script>
+function checkGrammar(){
+  var v = document.getElementById('gf-input').value.trim().toLowerCase();
+  var fb = document.getElementById('gf-feedback');
+  if(v === 'description'){
+    fb.textContent = '✅ 正确！description（名词，描述）—— describe 去 be 加 ption';
+    fb.className = 'gf-fb gf-ok';
+  } else if(v === ''){
+    fb.textContent = '请先输入答案';
+    fb.className = 'gf-fb';
+  } else {
+    fb.textContent = '❌ 答案是 description。提示：动词 describe 去 be 加 ption 变名词';
+    fb.className = 'gf-fb gf-wrong';
+  }
+}
 </script>
 
 </body>
