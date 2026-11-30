@@ -1084,8 +1084,8 @@ function checkAnswerIrr(idx) {
   for (var h = 0; h < lives; h++) hearts += '❤️';
   $('lives').textContent = hearts || '💔';
   $('next-btn').style.display = 'inline-block';
-  $('next-btn').textContent = '查看本轮结果 ➜';
-  $('auto-msg').textContent = '⏰ 1.2秒后自动查看本轮结果…';
+  $('next-btn').textContent = '✍️ 语法填空 ➜';
+  $('auto-msg').textContent = '⏰ 1.2秒后自动进入语法填空…';
   $('auto-msg').style.display = 'block';
   timer = setTimeout(function () { $('next-btn').click(); }, SYN_AUTO_MS);
 }
