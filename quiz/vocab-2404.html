@@ -114,6 +114,10 @@ window.SILENT_UNLOCK = 'data:audio/wav;base64,UklGRqQCAABXQVZFZm10IBAAAAABAAEAQB
 #gf-overlay .gf-close{background:#334155;color:#e2e8f0;}
 
 </style>
+<script>
+/* 教室端防缓存：URL 无 v 参数时自动加时间戳跳转，确保每次打开都拿最新内容 */
+(function(){ if (!/[?&]v=/.test(location.search)) { var u = location.href.split("?")[0].split("#")[0]; location.replace(u + "?v=" + Date.now() + location.hash); } })();
+</script>
 </head>
 <body>
 
@@ -157,7 +161,6 @@ window.SILENT_UNLOCK = 'data:audio/wav;base64,UklGRqQCAABXQVZFZm10IBAAAAABAAEAQB
   <button id="next-round-btn">➜ 继续下一组</button>
   <button id="restart-btn">🔄 再来一局</button>
   <button id="back-rollcall-btn">🏫 返回点名</button>
-  <button id="gf-btn" onclick="gfShow()">✍️ 加试题</button>
 </div>
 
 <!-- 答题人/侯答人 确认面板（屏幕左右空白处，名字即按钮） -->
@@ -1182,7 +1185,7 @@ function checkAnswer(idx) {
 
 $('next-btn').onclick = function() {
   if (timer) { clearTimeout(timer); timer = null; }
-  if (irrActive) { irrActive = false; showQuizResult(); return; }    // 不规则动词答完 → 本轮结束
+  if (irrActive) { irrActive = false; gfShow(); return; }    // 不规则动词答完 → 直接进第4道检查（describe 语法填空）
   if (irrQueued) { irrQueued = false; loadIrrQ(); return; }
   if (synActive) { synActive = false; if (IRREG.length) { loadIrrQ(); return; } showQuizResult(); return; }
   if (synQueued) { synQueued = false; loadSynQ(); return; }
@@ -4087,14 +4090,10 @@ function speakStudent(student, force, done) {
   if (!student) { if (done) done(); return; }
   if (!voiceEnabled && !force) { if (done) done(); return; }
   /* 锁死：点名朗读只认内嵌的「四口音报幕＋普通话真名」MP3（按学号索引），
-     不再读旧预录音频档、不受发音面板手选嗓音影响 —— 名字与屏幕必定一致；
-     预设 MP3 缺失时兜底用浏览器 TTS 报「Showtime for 名字」。 */
+     不再读旧预录音频档、不再退回浏览器实时语音、不受发音面板手选嗓音影响 —— 名字与屏幕必定一致。 */
   var src = getPresetAudioSrc(student, pronSettings.accent);
   if (src) { playNameAudio(src, done, force, student); return; }
-  try {
-    var _st = buildSpeakText(student);
-    speakText(_st.text, _st.lang, done, force);
-  } catch (e) { if (done) done(); }
+  if (done) done();
 }
 
 function speakStudents(list, force, done) {
@@ -5523,7 +5522,6 @@ window.GAOKAO_SAMPLE = "data:audio/mpeg;base64,SUQzBAAAAAABIVRYWFgAAAASAAADbWFqb
   <div class="gf-src" id="gf-src"></div>
   <div class="gf-btns">
     <button class="gf-btn gf-reveal" onclick="gfReveal()">🔍 核对</button>
-    <button class="gf-btn gf-close" onclick="gfClose()">✕ 关闭</button>
   </div>
 </div>
 <script>
@@ -5557,10 +5555,10 @@ function gfReveal(){
   if (!ans || !curDescribeEx) return;
   ans.textContent = curDescribeEx.a;
   ans.classList.add('answered');
-  // 核对后停 2.5 秒让学生对答案，再自动进入下一个任务（关闭弹层 + 返回点名）
+  // 核对后停 2.5 秒让学生对答案，再自动进入结果页（本学生本轮结束）
   setTimeout(function(){
     gfClose();
-    try { if (typeof backToRollcall === 'function') backToRollcall(); } catch(e){}
+    try { showQuizResult(); } catch(e){}
   }, 2500);
 }
 function gfClose(){
