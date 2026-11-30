@@ -4060,7 +4060,7 @@ function playNameAudio(src, done, force, student) {
   if (!voiceEnabled && !force) { if (done) done(); return; }
   stopNameAudio();
   var _nameUrl = src;
-  if (location.protocol.indexOf('http') === 0) _nameUrl += (_nameUrl.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now();
+  if (location.protocol.indexOf('http') === 0 && _nameUrl.indexOf('data:') !== 0) _nameUrl += (_nameUrl.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now();
   __nameAudio = new Audio(_nameUrl);
   var finished = false;
   function finish() { if (finished) return; finished = true; if (done) done(); }
@@ -5539,13 +5539,13 @@ window.GAOKAO_SAMPLE = "data:audio/mpeg;base64,SUQzBAAAAAABIVRYWFgAAAASAAADbWFqb
 <script>
 /* 加试题数据：三人三题（to describe / description / descriptive） */
 var DESCRIBE_EX = [
-  {hint:'不定式 · to describe', src:'高考真题·2017 词性转换（动词→不定式）',
+  {hint:'不定式 · to describe', src:'高考真题·2017',
    s:'She opened her mouth <span class="gf-blank" id="gf-ans">______</span> (describe) the beauty of the mountain.',
    a:'to describe'},
-  {hint:'名词 · description', src:'高考真题·2017 词性转换（动词→名词）',
+  {hint:'名词 · description', src:'高考真题·2017',
    s:'The article gives a vivid <span class="gf-blank" id="gf-ans">______</span> (describe) of the changes in the village.',
    a:'description'},
-  {hint:'形容词 · descriptive', src:'高三联考/模拟题·词性转换（动词→形容词）',
+  {hint:'形容词 · descriptive', src:'高三联考/模拟题',
    s:'The writer uses a lot of <span class="gf-blank" id="gf-ans">______</span> (describe) words in his novels.',
    a:'descriptive'}
 ];
@@ -5554,7 +5554,7 @@ var curDescribeEx = null;
 function gfShow(){
   curDescribeEx = DESCRIBE_EX[describeIdx % DESCRIBE_EX.length];
   describeIdx++;
-  document.getElementById('gf-title').textContent = '✍️ 加试题 · ' + curDescribeEx.hint;
+  document.getElementById('gf-title').textContent = '✍️ 语法填空（用括号内单词的正确形式填空）';
   document.getElementById('gf-sentence').innerHTML = curDescribeEx.s;
   document.getElementById('gf-src').textContent = '来源：' + curDescribeEx.src;
   var ans = document.getElementById('gf-ans');
