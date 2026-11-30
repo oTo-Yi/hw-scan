@@ -5557,6 +5557,11 @@ function gfReveal(){
   if (!ans || !curDescribeEx) return;
   ans.textContent = curDescribeEx.a;
   ans.classList.add('answered');
+  // 核对后停 2.5 秒让学生对答案，再自动进入下一个任务（关闭弹层 + 返回点名）
+  setTimeout(function(){
+    gfClose();
+    try { if (typeof backToRollcall === 'function') backToRollcall(); } catch(e){}
+  }, 2500);
 }
 function gfClose(){
   document.getElementById('gf-overlay').classList.remove('active');
