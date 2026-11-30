@@ -103,9 +103,10 @@ window.SILENT_UNLOCK = 'data:audio/wav;base64,UklGRqQCAABXQVZFZm10IBAAAAABAAEAQB
 #gf-overlay{position:fixed;inset:0;z-index:999;background:linear-gradient(160deg,#0f172a,#1e293b);display:none;flex-direction:column;align-items:center;justify-content:center;padding:6vh 5vw;text-align:center;color:#fff;}
 #gf-overlay.active{display:flex;}
 #gf-overlay .gf-title{font-size:3vh;color:#93c5fd;font-weight:700;margin-bottom:4vh;letter-spacing:.05em;}
-#gf-overlay .gf-sentence{font-size:5.6vh;line-height:1.7;font-weight:700;max-width:92vw;}
+#gf-overlay .gf-sentence{font-size:min(9vh,7vw);line-height:1.4;font-weight:800;max-width:94vw;}
 #gf-overlay .gf-blank{display:inline-block;min-width:22vw;border-bottom:1vh solid #f59e0b;color:#fbbf24;font-weight:900;padding:0 1vw;margin:0 .6vw;}
-#gf-overlay .gf-blank.answered{color:#4ade80;border-color:#4ade80;}
+@keyframes gfFlyIn{0%{opacity:0;transform:translateX(4vw) scale(1.6);}60%{opacity:1;transform:translateX(-.5vw) scale(.94);}100%{opacity:1;transform:translateX(0) scale(1);}}
+#gf-overlay .gf-blank.answered{color:#4ade80;border-color:#4ade80;animation:gfFlyIn .5s cubic-bezier(.2,.8,.3,1);}
 #gf-overlay .gf-src{font-size:2.4vh;color:#94a3b8;margin-top:3vh;}
 #gf-overlay .gf-btns{margin-top:5vh;display:flex;gap:2vw;}
 #gf-overlay .gf-btn{padding:1.8vh 3vw;font-size:3vh;font-weight:700;border:none;border-radius:2vh;cursor:pointer;}
@@ -5533,7 +5534,7 @@ window.GAOKAO_SAMPLE = "data:audio/mpeg;base64,SUQzBAAAAAABIVRYWFgAAAASAAADbWFqb
   <div class="gf-sentence" id="gf-sentence"></div>
   <div class="gf-src" id="gf-src"></div>
   <div class="gf-btns">
-    <button class="gf-btn gf-reveal" onclick="gfReveal()">🔍 显示答案</button>
+    <button class="gf-btn gf-reveal" onclick="gfReveal()">🔍 核对</button>
     <button class="gf-btn gf-close" onclick="gfClose()">✕ 关闭</button>
   </div>
 </div>
