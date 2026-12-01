@@ -115,12 +115,12 @@ window.SILENT_UNLOCK = 'data:audio/wav;base64,UklGRqQCAABXQVZFZm10IBAAAAABAAEAQB
 
 
 /* ===== 补充语法题（笔记）弹层 ===== */
-#note-overlay{position:fixed;inset:0;z-index:998;background:linear-gradient(160deg,#0f172a,#1e293b);display:none;flex-direction:column;align-items:center;justify-content:center;padding:6vh 6vw;text-align:center;color:#fff;overflow:auto;}
+#note-overlay{position:fixed;inset:0;z-index:998;background:linear-gradient(160deg,#0f172a,#1e293b);display:none;flex-direction:column;align-items:center;justify-content:center;padding:2.5vh 5vw;text-align:center;color:#fff;overflow:auto;}
 #note-overlay.active{display:flex;}
-#note-overlay .nt-title{font-size:5.5vh;color:#93c5fd;font-weight:900;margin-bottom:4vh;letter-spacing:.06em;}
-#note-overlay .nt-body{font-size:5.2vh;line-height:2.05;max-width:92vw;text-align:left;white-space:pre-wrap;font-weight:700;}
+#note-overlay .nt-title{font-size:5vh;color:#93c5fd;font-weight:900;margin-bottom:1.8vh;letter-spacing:.05em;}
+#note-overlay .nt-body{font-size:5vh;line-height:1.38;max-width:94vw;text-align:left;white-space:pre-wrap;font-weight:700;}
 #note-overlay .nt-body .w{color:#fde047;font-weight:900;}
-#note-overlay .nt-close{padding:2vh 3.6vw;font-size:3.6vh;font-weight:800;border:none;border-radius:2vh;cursor:pointer;background:#334155;color:#e2e8f0;margin-top:4.5vh;}
+#note-overlay .nt-close{padding:1.5vh 3vw;font-size:3.2vh;font-weight:800;border:none;border-radius:2vh;cursor:pointer;background:#334155;color:#e2e8f0;margin-top:2vh;}
 
 </style>
 <script>
@@ -5581,15 +5581,12 @@ function gfClose(){
 <div id="note-overlay">
   <div class="nt-title">📝 补充语法题 · 词性转换</div>
   <div class="nt-body" id="note-body">explain（<span class="w">动词</span>，解释）的词性转换：
-
 1. <span class="w">to explain</span>（不定式）
 　　He tried to explain the rule to us.
 　　他设法向我们解释这条规则。
-
 2. <span class="w">explanation</span>（名词，解释）
 　　She gave a clear explanation of the problem.
 　　她对这个问题作出了清楚的解释。
-
 3. <span class="w">explanatory</span>（形容词，解释性的）
 　　The book has some explanatory notes.
 　　这本书有一些解释性的注释。</div>
