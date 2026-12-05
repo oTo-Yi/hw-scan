@@ -4547,6 +4547,7 @@ function confirmSettings() {
 function startRoll() {
   cleanupOldMemory();
   primeSpeech();
+  try { if (typeof hostUnlockAudio === 'function') hostUnlockAudio(); } catch (e) {}
 
   const available = getAvailableStudents();
 
