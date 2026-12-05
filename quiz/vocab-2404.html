@@ -1127,11 +1127,10 @@ function checkAnswerIrr(idx) {
   var hearts = '';
   for (var h = 0; h < lives; h++) hearts += '❤️';
   $('lives').textContent = hearts || '💔';
-  $('next-btn').style.display = 'inline-block';
-  $('next-btn').textContent = '✍️ 语法填空 ➜';
-  $('auto-msg').textContent = '⏰ 1.2秒后自动进入语法填空…';
+  $('next-btn').style.display = 'none';
+  $('auto-msg').textContent = '⏰ 即将进入语法填空…';
   $('auto-msg').style.display = 'block';
-  timer = setTimeout(function () { $('next-btn').click(); }, SYN_AUTO_MS);
+  timer = setTimeout(function () { irrActive = false; gfShow(); }, 900);
 }
 
 function loadQ(force) {
