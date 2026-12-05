@@ -261,9 +261,6 @@ var SYN = [
    出题按整表顺序循环，走完一遍回到表头重新开始。
    ═══════════════════════════════════════════════════ */
 var IRREG = [
-  {b:'be', p:'was/were', pp:'been', m:'是'},
-  {b:'have', p:'had', pp:'had', m:'有'},
-  {b:'do', p:'did', pp:'done', m:'做'},
   {b:'say', p:'said', pp:'said', m:'说'},
   {b:'get', p:'got', pp:'got', m:'得到'},
   {b:'make', p:'made', pp:'made', m:'制作'},
@@ -973,17 +970,43 @@ function saveIrrState() {
   try { localStorage.setItem(IRR_KEY, JSON.stringify(loadIrrState())); } catch (e) {}
 }
 
+function seededShuffle(arr, seed) {
+  var a = arr.slice();
+  var s = 0;
+  for (var i = 0; i < seed.length; i++) s = (s * 31 + seed.charCodeAt(i)) >>> 0;
+  var rand = function () {
+    s ^= s << 13; s >>>= 0;
+    s ^= s >> 17;
+    s ^= s << 5; s >>>= 0;
+    return s / 4294967296;
+  };
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(rand() * (i + 1));
+    var t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+
 function pickIrregular() {
   var st = loadIrrState();
-  if (!st.order.length || st.pos >= st.order.length) {
-    /* 全表已走完一遍 → 回到表头，进入下一轮循环。
-       IRREG 已按 ECDICT 语料频率排序（be / have / do / say / get ... 最常用在前），
-       因此每一轮都从最常用的动词开始，生僻词排在最后。 */
+  var d = new Date();
+  var dayKey = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  if (st.day !== dayKey) {
+    /* 新的一天 → 按日期种子洗牌，每天题目顺序不同（去掉 be/have/do 后从常用词池出题） */
     var idxs = [];
     for (var i = 0; i < IRREG.length; i++) idxs.push(i);
-    /* 新一轮第一题不与上一轮最后一题重复 */
+    idxs = seededShuffle(idxs, dayKey);
     if (idxs.length > 1 && idxs[0] === st.last) { var tmp = idxs[0]; idxs[0] = idxs[1]; idxs[1] = tmp; }
-    st.order = idxs; st.pos = 0;
+    st.order = idxs; st.pos = 0; st.day = dayKey; st.round = 0;
+  }
+  if (!st.order.length || st.pos >= st.order.length) {
+    /* 当天全表走完 → 再洗一轮（seed = 日期 + 轮次） */
+    st.round = (st.round || 0) + 1;
+    var idxs2 = [];
+    for (var i = 0; i < IRREG.length; i++) idxs2.push(i);
+    idxs2 = seededShuffle(idxs2, dayKey + '-' + st.round);
+    if (idxs2.length > 1 && idxs2[0] === st.last) { var tmp = idxs2[0]; idxs2[0] = idxs2[1]; idxs2[1] = tmp; }
+    st.order = idxs2; st.pos = 0; st.day = dayKey;
   }
   var idx = st.order[st.pos++];
   st.last = idx;
@@ -1066,7 +1089,7 @@ function loadIrrQ() {
     optDiv.appendChild(btn);
   }
   $('sentence-ctx').textContent = '第 ' + roundNum + ' 组 · 第 ' + roundSteps() + ' / ' + roundSteps() +
-    ' 题（不规则动词 · 四选一）· 全表循环出题，按常用度排序';
+    ' 题（不规则动词 · 四选一）· 每日洗牌出题（去掉 be/have/do）';
   $('progress-fill').style.width = (cur / total * 100).toFixed(0) + '%';
 }
 
