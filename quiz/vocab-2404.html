@@ -5644,11 +5644,17 @@ var DESCRIBE_EX = [
    s:`Though the landscape differed, the essence remained unchanged: that familiar village ecosystem <span class="gf-blank" id="gf-ans">______</span> shopkeepers remember your favorite childhood treats and locals catch up on the latest news.`,
    a:'where'},
 ];
-var describeIdx = 0;
 var curDescribeEx = null;
+function gfTodayIndex(){
+  var now = new Date();
+  var d = Math.floor((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(2026, 0, 1)) / 86400000);
+  return d < 0 ? 0 : d;
+}
+function gfToday(){
+  return DESCRIBE_EX[gfTodayIndex() % DESCRIBE_EX.length];
+}
 function gfShow(){
-  curDescribeEx = DESCRIBE_EX[describeIdx % DESCRIBE_EX.length];
-  describeIdx++;
+  curDescribeEx = gfToday();
   var ins = (curDescribeEx.kind === '定语从句') ? '填入适当的词' : '用括号内单词的正确形式填空';
   document.getElementById('gf-title').textContent = '✍️ 语法填空（' + ins + '）';
   document.getElementById('gf-sentence').innerHTML = curDescribeEx.s;
@@ -5677,21 +5683,27 @@ function gfClose(){
 
 <!-- ═══════ 补充语法题（学生笔记）═══════ -->
 <div id="note-overlay">
-  <div class="nt-title">📝 补充语法题 · 词性转换</div>
-  <div class="nt-body" id="note-body">explain（<span class="w">动词</span>，解释）的词性转换：
-1. <span class="w">to explain</span>（不定式）
-　　He tried to explain the rule to us.
-　　他设法向我们解释这条规则。
-2. <span class="w">explanation</span>（名词，解释）
-　　She gave a clear explanation of the problem.
-　　她对这个问题作出了清楚的解释。
-3. <span class="w">explanatory</span>（形容词，解释性的）
-　　The book has some explanatory notes.
-　　这本书有一些解释性的注释。</div>
+  <div class="nt-title" id="note-title">📝 补充语法题</div>
+  <div class="nt-body" id="note-body"></div>
   <button class="nt-close" onclick="closeNote()">✕ 关闭</button>
 </div>
 <script>
-function showGrammarNote(){ document.getElementById('note-overlay').classList.add('active'); }
+var GF_NOTES = {
+  "非谓语": "非谓语动词（不作谓语，用 -ing / -ed / to do）\n1. <span class=\"w\">现在分词 -ing</span>：与逻辑主语是主动关系\n　　the movie starring Jet Li（主演→主动）\n2. <span class=\"w\">过去分词 -ed</span>：与逻辑主语是被动关系\n　　a path characterized by ecology（被…特征化→被动）\n3. <span class=\"w\">不定式 to do</span>：表目的 / 将来 / 未发生\n　　He hoped to provide a platform.（表目的）\n4. <span class=\"w\">动名词 -ing</span>：作主语 / 宾语 / 介词宾语\n　　before starting its adventure.（介词后）",
+  "时态语态": "动词时态与语态\n1. <span class=\"w\">一般现在时</span>：常态、客观事实；被动 be+过去分词\n　　Cantonese cuisine values fresh ingredients.\n2. <span class=\"w\">一般过去时</span>：过去发生；被动 was/were+过去分词\n　　Taijiquan was listed in 2020.\n3. <span class=\"w\">现在完成时</span>：have/has+过去分词（持续到现在）\n　　poor sleep has affected millions.\n4. <span class=\"w\">过去完成时</span>：had+过去分词（过去的过去）\n　　the venue had welcomed 200,000 visits.",
+  "定语从句": "定语从句关联词\n1. <span class=\"w\">that / which</span>：指物，作主语或宾语\n　　a technique that is widely used\n2. <span class=\"w\">who / whom</span>：指人\n　　a family member who is ready to help\n3. <span class=\"w\">whose</span>：表所属（…的）\n　　a farmer whose family has farmed this land\n4. <span class=\"w\">where / when / why</span>：关系副词，作状语\n　　Shangri-La, where tradition meets tourism",
+};
+function showGrammarNote(){
+  var q = (typeof gfToday === 'function') ? gfToday() : DESCRIBE_EX[0];
+  var t = document.getElementById('note-title');
+  if (t) t.textContent = '📝 补充语法题 · ' + q.kind + ' · ' + q.hint;
+  var b = document.getElementById('note-body');
+  if (b) {
+    var ex = q.s.replace(/<[^>]*>/g, '');
+    b.innerHTML = '今日例题：' + ex + '\n答案：<span class="w">' + q.a + '</span>\n\n' + (GF_NOTES[q.kind] || '');
+  }
+  document.getElementById('note-overlay').classList.add('active');
+}
 function closeNote(){ document.getElementById('note-overlay').classList.remove('active'); }
 </script>
 
