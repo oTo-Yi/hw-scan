@@ -108,10 +108,12 @@ window.SILENT_UNLOCK = 'data:audio/wav;base64,UklGRqQCAABXQVZFZm10IBAAAAABAAEAQB
 @keyframes gfFlyIn{0%{opacity:0;transform:translateX(4vw) scale(1.6);}60%{opacity:1;transform:translateX(-.5vw) scale(.94);}100%{opacity:1;transform:translateX(0) scale(1);}}
 #gf-overlay .gf-blank.answered{color:#4ade80;border-color:#4ade80;animation:gfFlyIn .5s cubic-bezier(.2,.8,.3,1);}
 #gf-overlay .gf-src{font-size:2.4vh;color:#94a3b8;margin-top:3vh;}
-#gf-overlay .gf-btns{margin-top:5vh;display:flex;gap:2vw;}
-#gf-overlay .gf-btn{padding:1.8vh 3vw;font-size:3vh;font-weight:700;border:none;border-radius:2vh;cursor:pointer;}
-#gf-overlay .gf-reveal{background:linear-gradient(135deg,#f59e0b,#d97706);color:#3b2300;}
-#gf-overlay .gf-close{background:#334155;color:#e2e8f0;}
+#gf-overlay .gf-options{display:flex;flex-direction:column;gap:1.6vh;margin-top:4vh;width:min(76vw,1100px);}
+#gf-overlay .gf-opt{padding:1.8vh 2.5vw;font-size:min(4.4vh,3vw);font-weight:800;border:none;border-radius:1.6vh;cursor:pointer;background:#334155;color:#e2e8f0;text-align:left;transition:transform .12s,background .12s;}
+#gf-overlay .gf-opt:hover{background:#475569;transform:translateX(6px);}
+#gf-overlay .gf-opt.correct{background:#16a34a;color:#fff;}
+#gf-overlay .gf-opt.wrong{background:#dc2626;color:#fff;}
+#gf-overlay .gf-opt.disabled{pointer-events:none;opacity:.85;}
 
 
 /* ===== 补充语法题（笔记）弹层 ===== */
@@ -5576,85 +5578,83 @@ window.GAOKAO_SAMPLE = "data:audio/mpeg;base64,SUQzBAAAAAABIVRYWFgAAAASAAADbWFqb
   <div class="gf-title" id="gf-title">✍️ 加试题</div>
   <div class="gf-sentence" id="gf-sentence"></div>
   <div class="gf-src" id="gf-src"></div>
-  <div class="gf-btns">
-    <button class="gf-btn gf-reveal" onclick="gfReveal()">🔍 核对</button>
-  </div>
+  <div class="gf-options" id="gf-options"></div>
 </div>
 <script>
 /* 加试题数据：源自高三名校卷的语法填空（非谓语 / 时态语态 / 定语从句） */
 var DESCRIBE_EX = [
   {kind:'非谓语', hint:'现在分词作后置定语', src:'华师一附中·五月限时训练',
-   s:`After that, the movie Taiji Zhang Sanfeng, <span class="gf-blank" id="gf-ans">______</span> (star) Jet Li, Michelle Yeoh and other stars, was shown on the spot.`,
-   a:'starring'},
+   s:`After that, the movie Taiji Zhang Sanfeng, <span class="gf-blank">______</span> (star) Jet Li, Michelle Yeoh and other stars, was shown on the spot.`,
+   opts:["starring", "starred", "to star", "stars"]},
   {kind:'非谓语', hint:'不定式复合结构 for sb. to do', src:'华师一附中·五月限时训练',
-   s:`He hoped the occasion would provide a platform for Belgian Taiji enthusiasts <span class="gf-blank" id="gf-ans">______</span> (display) and communicate.`,
-   a:'to display'},
+   s:`He hoped the occasion would provide a platform for Belgian Taiji enthusiasts <span class="gf-blank">______</span> (display) and communicate.`,
+   opts:["to display", "displaying", "displayed", "display"]},
   {kind:'非谓语', hint:'独立主格·现在分词', src:'湖南师大附中·模拟卷(三)',
-   s:`According to a report by the China Sleep Research Society, over 300 million people in China suffer from sleep disorders, nearly half of them <span class="gf-blank" id="gf-ans">______</span> (require) medical intervention.`,
-   a:'requiring'},
+   s:`According to a report by the China Sleep Research Society, over 300 million people in China suffer from sleep disorders, nearly half of them <span class="gf-blank">______</span> (require) medical intervention.`,
+   opts:["requiring", "required", "to require", "require"]},
   {kind:'非谓语', hint:'不定式作宾补 lead sb. to do', src:'湖南师大附中·模拟卷(三)',
-   s:`Limited daily output has led the studio <span class="gf-blank" id="gf-ans">______</span> (hire) more artisans.`,
-   a:'to hire'},
+   s:`Limited daily output has led the studio <span class="gf-blank">______</span> (hire) more artisans.`,
+   opts:["to hire", "hiring", "hired", "hire"]},
   {kind:'非谓语', hint:'过去分词作后置定语', src:'江苏雨花台中学·考前适应性训练',
-   s:`Since February, Chinese AI models <span class="gf-blank" id="gf-ans">______</span> (develop) by companies including DeepSeek and MiniMax have overtaken US competitors in token consumption.`,
-   a:'developed'},
+   s:`Since February, Chinese AI models <span class="gf-blank">______</span> (develop) by companies including DeepSeek and MiniMax have overtaken US competitors in token consumption.`,
+   opts:["developed", "developing", "to develop", "develop"]},
   {kind:'非谓语', hint:'不定式作后置定语', src:'江苏雨花台中学·考前适应性训练',
-   s:`Nvidia's chief executive Jensen Huang stated this month that the production and use of these digital units will continuously drive the healthy development of the world's AI economy in the years <span class="gf-blank" id="gf-ans">______</span> (come).`,
-   a:'to come'},
+   s:`Nvidia's chief executive Jensen Huang stated this month that the production and use of these digital units will continuously drive the healthy development of the world's AI economy in the years <span class="gf-blank">______</span> (come).`,
+   opts:["to come", "coming", "come", "came"]},
   {kind:'非谓语', hint:'过去分词作状语', src:'福州一中·5月质量检测',
-   s:`However, <span class="gf-blank" id="gf-ans">______</span> (dress) heavily, we prepared the treats in the cold night air to welcome the Chinese New Year.`,
-   a:'dressed'},
+   s:`However, <span class="gf-blank">______</span> (dress) heavily, we prepared the treats in the cold night air to welcome the Chinese New Year.`,
+   opts:["dressed", "dressing", "to dress", "dress"]},
   {kind:'非谓语', hint:'动名词作介词宾语 before doing', src:'福州一中·12月月考',
-   s:`Jiaolong underwent maintenance before <span class="gf-blank" id="gf-ans">______</span> (start) its next adventure.`,
-   a:'starting'},
+   s:`Jiaolong underwent maintenance before <span class="gf-blank">______</span> (start) its next adventure.`,
+   opts:["starting", "started", "to start", "start"]},
   {kind:'时态语态', hint:'一般过去时·被动语态', src:'华师一附中·五月限时训练',
-   s:`In 2020, Taijiquan, based on Taiji philosophy and integrating traditional Chinese health-keeping and combat wisdom, <span class="gf-blank" id="gf-ans">______</span> (list) in the Representative List of the Intangible Cultural Heritage of Humanity.`,
-   a:'was listed'},
+   s:`In 2020, Taijiquan, based on Taiji philosophy and integrating traditional Chinese health-keeping and combat wisdom, <span class="gf-blank">______</span> (list) in the Representative List of the Intangible Cultural Heritage of Humanity.`,
+   opts:["was listed", "is listed", "has listed", "were listed"]},
   {kind:'时态语态', hint:'现在完成时', src:'湖南师大附中·模拟卷(三)',
-   s:`Actually, poor sleep <span class="gf-blank" id="gf-ans">______</span> (affect) hundreds of millions of people nationwide in the last decades.`,
-   a:'has affected'},
+   s:`Actually, poor sleep <span class="gf-blank">______</span> (affect) hundreds of millions of people nationwide in the last decades.`,
+   opts:["has affected", "affected", "affects", "has been affected"]},
   {kind:'时态语态', hint:'一般现在时·被动语态', src:'湖南师大附中·模拟卷(三)',
-   s:`Those with chronic conditions <span class="gf-blank" id="gf-ans">______</span> (advise) to consult healthcare providers if sleep problems persist.`,
-   a:'are advised'},
+   s:`Those with chronic conditions <span class="gf-blank">______</span> (advise) to consult healthcare providers if sleep problems persist.`,
+   opts:["are advised", "advised", "have advised", "advise"]},
   {kind:'时态语态', hint:'一般过去时·被动语态', src:'南京二十九中·一模',
-   s:`Their work, which is a cornerstone for future quantum computers, <span class="gf-blank" id="gf-ans">______</span> (announce) on October 7th.`,
-   a:'was announced'},
+   s:`Their work, which is a cornerstone for future quantum computers, <span class="gf-blank">______</span> (announce) on October 7th.`,
+   opts:["was announced", "is announced", "announced", "has announced"]},
   {kind:'时态语态', hint:'过去完成时', src:'南京外国语学校·10月月考',
-   s:`The festival proved economically significant: by the morning of July 21, the main venue alone <span class="gf-blank" id="gf-ans">______</span> (welcome) over 200,000 visits.`,
-   a:'had welcomed'},
+   s:`The festival proved economically significant: by the morning of July 21, the main venue alone <span class="gf-blank">______</span> (welcome) over 200,000 visits.`,
+   opts:["had welcomed", "has welcomed", "welcomed", "was welcomed"]},
   {kind:'时态语态', hint:'现在完成时·被动语态', src:'南师附中·10月月考',
-   s:`A variety of flavors such as chocolate and matcha <span class="gf-blank" id="gf-ans">______</span> (introduce) recently to cater to evolving tastes.`,
-   a:'have been introduced'},
+   s:`A variety of flavors such as chocolate and matcha <span class="gf-blank">______</span> (introduce) recently to cater to evolving tastes.`,
+   opts:["have been introduced", "have introduced", "were introduced", "are introduced"]},
   {kind:'时态语态', hint:'一般过去时·被动语态', src:'华师一附中·五月适应性考试',
-   s:`Since its first overseas store <span class="gf-blank" id="gf-ans">______</span> (launch) in Vietnam in 2018, Mixue has boasted over 53,000 stores across the globe.`,
-   a:'was launched'},
+   s:`Since its first overseas store <span class="gf-blank">______</span> (launch) in Vietnam in 2018, Mixue has boasted over 53,000 stores across the globe.`,
+   opts:["was launched", "is launched", "launched", "has launched"]},
   {kind:'时态语态', hint:'现在完成时·被动语态', src:'华师一附中·十月月考',
-   s:`This is the heart of Cantonese cuisine, a culinary tradition that <span class="gf-blank" id="gf-ans">______</span> (celebrate) for its charm and flavor over centuries.`,
-   a:'has been celebrated'},
-  {kind:'定语从句', hint:'关系代词 that/which 作主语', src:'湖南师大附中·模拟卷(三)',
-   s:`Zhang added that sleep issues are especially common among people with HIV, as some HIV drugs have side effects on the central nervous system <span class="gf-blank" id="gf-ans">______</span> can disrupt sleep.`,
-   a:'that/which'},
+   s:`This is the heart of Cantonese cuisine, a culinary tradition that <span class="gf-blank">______</span> (celebrate) for its charm and flavor over centuries.`,
+   opts:["has been celebrated", "has celebrated", "was celebrated", "is celebrated"]},
+  {kind:'定语从句', hint:'关系代词 that 作主语', src:'湖南师大附中·模拟卷(三)',
+   s:`Zhang added that sleep issues are especially common among people with HIV, as some HIV drugs have side effects on the central nervous system <span class="gf-blank">______</span> can disrupt sleep.`,
+   opts:["that", "who", "whose", "where"]},
   {kind:'定语从句', hint:'关系代词 whose 表示所属', src:'湖南师大附中·周考',
-   s:`Li Dianquan is a local farmer <span class="gf-blank" id="gf-ans">______</span> family has farmed this land for generations.`,
-   a:'whose'},
+   s:`Li Dianquan is a local farmer <span class="gf-blank">______</span> family has farmed this land for generations.`,
+   opts:["whose", "who", "whom", "which"]},
   {kind:'定语从句', hint:'关系代词 whose 表示所属', src:'南京二十九中·一模',
-   s:`Honors poured in from around the world for the Nobel winner, <span class="gf-blank" id="gf-ans">______</span> work fundamentally reshaped modern physics.`,
-   a:'whose'},
+   s:`Honors poured in from around the world for the Nobel winner, <span class="gf-blank">______</span> work fundamentally reshaped modern physics.`,
+   opts:["whose", "who", "which", "where"]},
   {kind:'定语从句', hint:'关系副词 where 作地点状语', src:'福建师大附中·考前模拟',
-   s:`Further north, in Shangri-La, <span class="gf-blank" id="gf-ans">______</span> tradition meets tourism, the Ganden Sumtseling Monastery stands as a witness to Tibetan spirituality.`,
-   a:'where'},
-  {kind:'定语从句', hint:'关系代词 that/which 作主语', src:'福州一中·12月月考',
-   s:`In 2017, during a 138-day expedition <span class="gf-blank" id="gf-ans">______</span> started in February, the submersible's mother ship Xiangyanghong 09 sailed nearly 34,000 km.`,
-   a:'that/which'},
-  {kind:'定语从句', hint:'关系代词 that/which 作主语', src:'福州一中·第一次质量检测',
-   s:`Yet, the practice is not only cultural and historical, but a medical technique <span class="gf-blank" id="gf-ans">______</span> is widely used and researched today.`,
-   a:'that/which'},
+   s:`Further north, in Shangri-La, <span class="gf-blank">______</span> tradition meets tourism, the Ganden Sumtseling Monastery stands as a witness to Tibetan spirituality.`,
+   opts:["where", "which", "whose", "who"]},
+  {kind:'定语从句', hint:'关系代词 that 作主语', src:'福州一中·12月月考',
+   s:`In 2017, during a 138-day expedition <span class="gf-blank">______</span> started in February, the submersible's mother ship Xiangyanghong 09 sailed nearly 34,000 km.`,
+   opts:["that", "who", "whose", "when"]},
+  {kind:'定语从句', hint:'关系代词 that 作主语', src:'福州一中·第一次质量检测',
+   s:`Yet, the practice is not only cultural and historical, but a medical technique <span class="gf-blank">______</span> is widely used and researched today.`,
+   opts:["that", "who", "whose", "where"]},
   {kind:'定语从句', hint:'关系代词 who 作主语', src:'福州一中·5月质量检测',
-   s:`Therefore, if you are a fan, you needn't wait for June to enjoy this treasure, especially when you have a generous family member <span class="gf-blank" id="gf-ans">______</span> is ready to treat you all year long.`,
-   a:'who'},
+   s:`Therefore, if you are a fan, you needn't wait for June to enjoy this treasure, especially when you have a generous family member <span class="gf-blank">______</span> is ready to treat you all year long.`,
+   opts:["who", "which", "whose", "where"]},
   {kind:'定语从句', hint:'关系副词 where 作地点状语', src:'湖南师大附中·周测',
-   s:`Though the landscape differed, the essence remained unchanged: that familiar village ecosystem <span class="gf-blank" id="gf-ans">______</span> shopkeepers remember your favorite childhood treats and locals catch up on the latest news.`,
-   a:'where'},
+   s:`Though the landscape differed, the essence remained unchanged: that familiar village ecosystem <span class="gf-blank">______</span> shopkeepers remember your favorite childhood treats and locals catch up on the latest news.`,
+   opts:["where", "which", "whose", "who"]},
 ];
 var curDescribeEx = null;
 function gfTodayIndex(){
@@ -5706,13 +5706,12 @@ var GF_NOTES = {
   "定语从句": "定语从句关联词\n1. <span class=\"w\">that / which</span>：指物，作主语或宾语\n　　a technique that is widely used\n2. <span class=\"w\">who / whom</span>：指人\n　　a family member who is ready to help\n3. <span class=\"w\">whose</span>：表所属（…的）\n　　a farmer whose family has farmed this land\n4. <span class=\"w\">where / when / why</span>：关系副词，作状语\n　　Shangri-La, where tradition meets tourism",
 };
 function showGrammarNote(){
-  var q = (typeof gfToday === 'function') ? gfToday() : DESCRIBE_EX[0];
-  var t = document.getElementById('note-title');
-  if (t) t.textContent = '📝 补充语法题 · ' + q.kind + ' · ' + q.hint;
+  document.getElementById('note-title').textContent = '📝 补充语法题 · 三考点要点';
   var b = document.getElementById('note-body');
   if (b) {
-    var ex = q.s.replace(/<[^>]*>/g, '');
-    b.innerHTML = '今日例题：' + ex + '\n答案：<span class="w">' + q.a + '</span>\n\n' + (GF_NOTES[q.kind] || '');
+    b.innerHTML = '<span class="w">【非谓语动词】</span>\n' + GF_NOTES['非谓语']
+      + '\n\n<span class="w">【动词时态语态】</span>\n' + GF_NOTES['时态语态']
+      + '\n\n<span class="w">【定语从句关联词】</span>\n' + GF_NOTES['定语从句'];
   }
   document.getElementById('note-overlay').classList.add('active');
 }
