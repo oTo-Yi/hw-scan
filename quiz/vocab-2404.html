@@ -4828,10 +4828,7 @@ function clearMonthMemory() {
   if (!confirm('确定要清除今日点名吗？\n\n将清空今天的点名记录；昨天被点过的学生仍受「连续两天保护」，今天不会被再次抽中。')) return;
 
   const memory = loadMonthMemory();
-  const yKey = getYesterdayKey();
-  const yIds = (memory[yKey] && memory[yKey].calledIds) || [];
-  for (const k of Object.keys(memory)) delete memory[k];
-  if (yIds.length) memory[yKey] = { calledIds: yIds };   // 保留「昨日保护」：昨天点过的人今天不再抽
+  delete memory[getTodayKey()];   // 只删今天；昨天及更早全部保留（昨日保护 + 加权历史）
   saveMonthMemory(memory);
   _lastCalledCache.day = null;   // 使加权缓存失效，立即重建
 
