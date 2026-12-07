@@ -5658,7 +5658,7 @@ function gfShow(){
   var ins = (curDescribeEx.kind === '定语从句') ? '填入适当的词' : '用括号内单词的正确形式填空';
   document.getElementById('gf-title').textContent = '✍️ 语法填空（' + ins + '）';
   document.getElementById('gf-sentence').innerHTML = curDescribeEx.s;
-  document.getElementById('gf-src').textContent = '考点：' + curDescribeEx.hint + '　来源：' + curDescribeEx.src;
+  document.getElementById('gf-src').textContent = '来源：' + curDescribeEx.src;
   var ans = document.getElementById('gf-ans');
   ans.textContent = '______';
   ans.classList.remove('answered');
