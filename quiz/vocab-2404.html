@@ -2841,7 +2841,7 @@ body { background: linear-gradient(135deg, #f0f9ff 0%, #e0e7ff 50%, #ede9fe 100%
   <div class="side-buttons right-side">
     <button class="btn btn-pron" onclick="replayLast()">🔁 再播一次</button>
     <button class="btn btn-pron" onclick="pinLast()">📌 全屏定格</button>
-    <button class="btn btn-settings" onclick="clearMonthMemory()">🗑️ 清除全部点名记忆</button>
+    <button class="btn btn-settings" onclick="clearMonthMemory()">🗑️ 清除今日点名记忆</button>
   </div>
 
   <div class="progress-wrap">
@@ -4822,13 +4822,16 @@ function pinLast() {
   showFinalResult(lastResult.text);
 }
 
-// ======================== 清除全部点名记忆（含「昨日保护」） ========================
+// ======================== 清除今日点名记忆（保留「昨日保护」） ========================
 function clearMonthMemory() {
   if (isRolling) return;
-  if (!confirm('确定要清除全部点名记忆吗？\n\n将清空今天及之前所有点名记录（含「昨日保护」），全班恢复可抽状态。')) return;
+  if (!confirm('确定要清除今日点名吗？\n\n将清空今天的点名记录；昨天被点过的学生仍受「连续两天保护」，今天不会被再次抽中。')) return;
 
   const memory = loadMonthMemory();
+  const yKey = getYesterdayKey();
+  const yIds = (memory[yKey] && memory[yKey].calledIds) || [];
   for (const k of Object.keys(memory)) delete memory[k];
+  if (yIds.length) memory[yKey] = { calledIds: yIds };   // 保留「昨日保护」：昨天点过的人今天不再抽
   saveMonthMemory(memory);
   _lastCalledCache.day = null;   // 使加权缓存失效，立即重建
 
