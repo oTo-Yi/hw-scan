@@ -5657,39 +5657,40 @@ var DESCRIBE_EX = [
    opts:["where", "which", "whose", "who"]},
 ];
 var curDescribeEx = null;
-function gfTodayIndex(){
-  var now = new Date();
-  var d = Math.floor((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(2026, 0, 1)) / 86400000);
-  return d < 0 ? 0 : d;
-}
-function gfToday(){
-  return DESCRIBE_EX[gfTodayIndex() % DESCRIBE_EX.length];
-}
+var GF_IDX_KEY = 'rollcall2405_gfIdx';
+function gfLoadIdx(){ try { return parseInt(localStorage.getItem(GF_IDX_KEY)) || 0; } catch(e){ return 0; } }
+function gfSaveIdx(i){ try { localStorage.setItem(GF_IDX_KEY, String(i)); } catch(e){} }
 function gfShow(){
-  curDescribeEx = gfToday();
-  var ins = (curDescribeEx.kind === '定语从句') ? '填入适当的词' : '用括号内单词的正确形式填空';
-  document.getElementById('gf-title').textContent = '✍️ 语法填空（' + ins + '）';
+  curDescribeEx = DESCRIBE_EX[gfLoadIdx() % DESCRIBE_EX.length];
+  gfSaveIdx(gfLoadIdx() + 1);
+  document.getElementById('gf-title').textContent = '✍️ 语法填空（四选一）';
   document.getElementById('gf-sentence').innerHTML = curDescribeEx.s;
   document.getElementById('gf-src').textContent = '来源：' + curDescribeEx.src;
-  var ans = document.getElementById('gf-ans');
-  ans.textContent = '______';
-  ans.classList.remove('answered');
+  var opts = curDescribeEx.opts.slice();
+  for (var i = opts.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = opts[i]; opts[i] = opts[j]; opts[j] = t; }
+  curDescribeEx._correct = opts.indexOf(curDescribeEx.opts[0]);
+  var box = document.getElementById('gf-options');
+  box.innerHTML = '';
+  var letters = ['A','B','C','D'];
+  for (var k = 0; k < opts.length; k++) {
+    var b = document.createElement('button');
+    b.className = 'gf-opt';
+    b.textContent = letters[k] + '. ' + opts[k];
+    b.onclick = (function(idx){ return function(){ gfPick(idx); }; })(k);
+    box.appendChild(b);
+  }
   document.getElementById('gf-overlay').classList.add('active');
 }
-function gfReveal(){
-  var ans = document.getElementById('gf-ans');
-  if (!ans || !curDescribeEx) return;
-  ans.textContent = curDescribeEx.a;
-  ans.classList.add('answered');
-  // 核对后停 2.5 秒让学生对答案，再自动进入结果页（本学生本轮结束）
-  setTimeout(function(){
-    gfClose();
-    try { showQuizResult(); } catch(e){}
-  }, 2500);
+function gfPick(idx){
+  if (!curDescribeEx) return;
+  var btns = document.getElementById('gf-options').getElementsByClassName('gf-opt');
+  for (var i = 0; i < btns.length; i++) btns[i].classList.add('disabled');
+  if (idx === curDescribeEx._correct) btns[idx].classList.add('correct');
+  else { btns[idx].classList.add('wrong'); btns[curDescribeEx._correct].classList.add('correct'); }
+  setTimeout(function(){ gfClose(); try { showQuizResult(); } catch(e){} }, 2500);
 }
-function gfClose(){
-  document.getElementById('gf-overlay').classList.remove('active');
-}
+function gfClose(){ document.getElementById('gf-overlay').classList.remove('active'); }
+
 </script>
 
 
