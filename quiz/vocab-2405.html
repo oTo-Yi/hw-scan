@@ -115,6 +115,22 @@ window.SILENT_UNLOCK = 'data:audio/wav;base64,UklGRqQCAABXQVZFZm10IBAAAAABAAEAQB
 #gf-overlay .gf-opt.wrong{background:#dc2626;color:#fff;}
 #gf-overlay .gf-opt.disabled{pointer-events:none;opacity:.85;}
 
+#gf-summary-overlay{position:fixed;inset:0;z-index:1000;background:linear-gradient(160deg,#0f172a,#1e293b);display:none;flex-direction:column;align-items:center;justify-content:center;padding:4vh 4vw;text-align:center;color:#fff;overflow:auto;}
+#gf-summary-overlay.active{display:flex;}
+#gf-summary-overlay .gs-title{font-size:4.5vh;color:#93c5fd;font-weight:900;margin-bottom:1vh;letter-spacing:.05em;}
+#gf-summary-overlay .gs-sub{font-size:2.6vh;color:#94a3b8;margin-bottom:3vh;}
+#gf-summary-overlay .gs-list{width:min(88vw,1100px);display:flex;flex-direction:column;gap:2vh;}
+#gf-summary-overlay .gs-item{background:#1e293b;border:1px solid #334155;border-radius:1.6vh;padding:2vh 2.5vw;text-align:left;}
+#gf-summary-overlay .gs-num{color:#f59e0b;font-weight:900;font-size:2.6vh;margin-bottom:.6vh;}
+#gf-summary-overlay .gs-sent{font-size:min(3.8vh,2.8vw);font-weight:800;line-height:1.42;margin:.6vh 0;color:#f1f5f9;}
+#gf-summary-overlay .gs-blank{color:#fbbf24;font-weight:900;border-bottom:.5vh solid #f59e0b;padding:0 .6vw;}
+#gf-summary-overlay .gs-detail{display:none;font-size:min(2.9vh,2.1vw);color:#cbd5e1;margin-top:1.2vh;line-height:1.5;white-space:pre-wrap;}
+#gf-summary-overlay .gs-detail.show{display:block;}
+#gf-summary-overlay .gs-detail .w{color:#fde047;font-weight:900;}
+#gf-summary-overlay .gs-ans{color:#4ade80;font-weight:900;}
+#gf-summary-overlay .gs-check{padding:1vh 2.2vw;font-size:2.7vh;font-weight:800;border:none;border-radius:1.4vh;cursor:pointer;background:linear-gradient(135deg,#f59e0b,#d97706);color:#3b2300;margin-top:1.2vh;}
+#gf-summary-overlay .gs-close{padding:1.6vh 3vw;font-size:3vh;font-weight:800;border:none;border-radius:2vh;cursor:pointer;background:#334155;color:#e2e8f0;margin-top:3vh;}
+
 
 /* ===== 补充语法题（笔记）弹层 ===== */
 #note-overlay{position:fixed;inset:0;z-index:998;background:linear-gradient(160deg,#0f172a,#1e293b);display:none;flex-direction:column;align-items:center;justify-content:center;padding:2.5vh 5vw;text-align:center;color:#fff;overflow:auto;}
@@ -172,7 +188,7 @@ window.SILENT_UNLOCK = 'data:audio/wav;base64,UklGRqQCAABXQVZFZm10IBAAAAABAAEAQB
   <button id="next-round-btn">➜ 继续下一组</button>
   <button id="restart-btn">🔄 再来一局</button>
   <button id="back-rollcall-btn">🏫 返回点名</button>
-  <button id="note-btn" onclick="showGrammarNote()">📝 补充语法题（笔记）</button>
+  <button id="note-btn" onclick="showGfSummary()">📝 语法总结</button>
 </div>
 
 <!-- 答题人/侯答人 确认面板（屏幕左右空白处，名字即按钮） -->
@@ -5660,9 +5676,20 @@ var curDescribeEx = null;
 var GF_IDX_KEY = 'rollcall2405_gfIdx';
 function gfLoadIdx(){ try { return parseInt(localStorage.getItem(GF_IDX_KEY)) || 0; } catch(e){ return 0; } }
 function gfSaveIdx(i){ try { localStorage.setItem(GF_IDX_KEY, String(i)); } catch(e){} }
+var GF_LOG_KEY = 'rollcall2405_gfTodayLog';
+function gfLoadLog(){ try { var v = localStorage.getItem(GF_LOG_KEY); if (!v) return {date:'', items:[]}; var o = JSON.parse(v); return (o && o.items) ? o : {date:'', items:[]}; } catch(e){ return {date:'', items:[]}; } }
+function gfSaveLog(log){ try { localStorage.setItem(GF_LOG_KEY, JSON.stringify(log)); } catch(e){} }
 function gfShow(){
-  curDescribeEx = DESCRIBE_EX[gfLoadIdx() % DESCRIBE_EX.length];
-  gfSaveIdx(gfLoadIdx() + 1);
+  var gidx = gfLoadIdx();
+  curDescribeEx = DESCRIBE_EX[gidx % DESCRIBE_EX.length];
+  gfSaveIdx(gidx + 1);
+  try {
+    var log = gfLoadLog();
+    var today = getTodayKey();
+    if (log.date !== today) log = { date: today, items: [] };
+    log.items.push({ s: curDescribeEx.s, correct: curDescribeEx.opts[0], hint: curDescribeEx.hint, src: curDescribeEx.src, kind: curDescribeEx.kind });
+    gfSaveLog(log);
+  } catch(e) {}
   document.getElementById('gf-title').textContent = '✍️ 语法填空（四选一）';
   document.getElementById('gf-sentence').innerHTML = curDescribeEx.s;
   document.getElementById('gf-src').textContent = '来源：' + curDescribeEx.src;
@@ -5687,7 +5714,16 @@ function gfPick(idx){
   for (var i = 0; i < btns.length; i++) btns[i].classList.add('disabled');
   if (idx === curDescribeEx._correct) btns[idx].classList.add('correct');
   else { btns[idx].classList.add('wrong'); btns[curDescribeEx._correct].classList.add('correct'); }
-  setTimeout(function(){ gfClose(); try { showQuizResult(); } catch(e){} }, 2500);
+  setTimeout(function(){
+    gfClose();
+    try { showQuizResult(); } catch(e){}
+    try {
+      var log = gfLoadLog();
+      if (log.date === getTodayKey() && log.items.length === 3) {
+        setTimeout(function(){ try { showGfSummary(); } catch(e){} }, 1200);
+      }
+    } catch(e){}
+  }, 2500);
 }
 function gfClose(){ document.getElementById('gf-overlay').classList.remove('active'); }
 
@@ -5695,10 +5731,11 @@ function gfClose(){ document.getElementById('gf-overlay').classList.remove('acti
 
 
 <!-- ═══════ 补充语法题（学生笔记）═══════ -->
-<div id="note-overlay">
-  <div class="nt-title" id="note-title">📝 补充语法题</div>
-  <div class="nt-body" id="note-body"></div>
-  <button class="nt-close" onclick="closeNote()">✕ 关闭</button>
+<div id="gf-summary-overlay">
+  <div class="gs-title">📝 今日语法总结</div>
+  <div class="gs-sub">今天同学做的语法题 · 点「核对」看答案与详解</div>
+  <div class="gs-list" id="gs-list"></div>
+  <button class="gs-close" onclick="closeGfSummary()">✕ 关闭</button>
 </div>
 <script>
 var GF_NOTES = {
@@ -5706,17 +5743,34 @@ var GF_NOTES = {
   "时态语态": "动词时态与语态\n1. <span class=\"w\">一般现在时</span>：常态、客观事实；被动 be+过去分词\n　　Cantonese cuisine values fresh ingredients.\n2. <span class=\"w\">一般过去时</span>：过去发生；被动 was/were+过去分词\n　　Taijiquan was listed in 2020.\n3. <span class=\"w\">现在完成时</span>：have/has+过去分词（持续到现在）\n　　poor sleep has affected millions.\n4. <span class=\"w\">过去完成时</span>：had+过去分词（过去的过去）\n　　the venue had welcomed 200,000 visits.",
   "定语从句": "定语从句关联词\n1. <span class=\"w\">that / which</span>：指物，作主语或宾语\n　　a technique that is widely used\n2. <span class=\"w\">who / whom</span>：指人\n　　a family member who is ready to help\n3. <span class=\"w\">whose</span>：表所属（…的）\n　　a farmer whose family has farmed this land\n4. <span class=\"w\">where / when / why</span>：关系副词，作状语\n　　Shangri-La, where tradition meets tourism",
 };
-function showGrammarNote(){
-  document.getElementById('note-title').textContent = '📝 补充语法题 · 三考点要点';
-  var b = document.getElementById('note-body');
-  if (b) {
-    b.innerHTML = '<span class="w">【非谓语动词】</span>\n' + GF_NOTES['非谓语']
-      + '\n\n<span class="w">【动词时态语态】</span>\n' + GF_NOTES['时态语态']
-      + '\n\n<span class="w">【定语从句关联词】</span>\n' + GF_NOTES['定语从句'];
+function showGfSummary(){
+  var log = gfLoadLog();
+  var items = (log.date === getTodayKey()) ? log.items : [];
+  var box = document.getElementById('gs-list');
+  box.innerHTML = '';
+  if (!items.length) {
+    box.innerHTML = '<div style="color:#94a3b8;font-size:3vh;">今天还没有同学做语法题</div>';
   }
-  document.getElementById('note-overlay').classList.add('active');
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i];
+    var s = String(it.s).replace(/<[^>]*>/g, '');
+    s = esc(s).replace('______', '<span class="gs-blank">______</span>');
+    var detail = '答案：<span class="gs-ans">' + esc(it.correct) + '</span>（' + esc(it.hint) + ' · ' + esc(it.src) + '）\n\n' + (GF_NOTES[it.kind] || '');
+    var d = document.createElement('div');
+    d.className = 'gs-item';
+    d.innerHTML = '<div class="gs-num">第 ' + (i + 1) + ' 题</div>'
+      + '<div class="gs-sent">' + s + '</div>'
+      + '<div class="gs-detail" id="gs-detail-' + i + '">' + detail + '</div>'
+      + '<button class="gs-check" onclick="revealGsDetail(' + i + ')">🔍 核对</button>';
+    box.appendChild(d);
+  }
+  document.getElementById('gf-summary-overlay').classList.add('active');
 }
-function closeNote(){ document.getElementById('note-overlay').classList.remove('active'); }
+function revealGsDetail(i){
+  var d = document.getElementById('gs-detail-' + i);
+  if (d) d.classList.add('show');
+}
+function closeGfSummary(){ document.getElementById('gf-summary-overlay').classList.remove('active'); }
 </script>
 
 </body>
