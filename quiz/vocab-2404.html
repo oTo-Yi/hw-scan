@@ -5684,6 +5684,25 @@ var DESCRIBE_EX = [
    zh:'虽然风景不同，但本质未变：在这个熟悉的村庄生态里，店主记得你童年最爱的零食，乡亲们互相聊着最新消息。',
    opts:["where", "which", "whose", "who"]},
 ];
+var GF_SPECIAL_DATE = '2026-12-11';  // 明天的特殊语法题（burst out/into）；到期后改日期或清空 GF_SPECIAL
+var GF_SPECIAL = [
+  {kind:'固定搭配', hint:'burst out + doing（动名词）', src:'固定搭配 · burst out',
+   s:`When he heard the funny joke, he burst <span class="gf-blank">______</span> laughing.`,
+   zh:'听到这个好笑的笑话，他突然大笑起来。',
+   opts:["out", "into", "up", "off"]},
+  {kind:'固定搭配', hint:'burst out + doing（动名词）', src:'固定搭配 · burst out',
+   s:`The little girl burst <span class="gf-blank">______</span> crying when she lost her favorite toy.`,
+   zh:'小女孩弄丢了心爱的玩具，突然大哭起来。',
+   opts:["out", "into", "up", "away"]},
+  {kind:'固定搭配', hint:'burst into + 名词', src:'固定搭配 · burst into',
+   s:`On hearing the sad news, she burst <span class="gf-blank">______</span> tears.`,
+   zh:'听到这个悲伤的消息，她突然流下眼泪。',
+   opts:["into", "out", "up", "off"]},
+  {kind:'固定搭配', hint:'burst into + 名词', src:'固定搭配 · burst into',
+   s:`The audience burst <span class="gf-blank">______</span> laughter when the clown slipped and fell.`,
+   zh:'小丑滑倒时，观众突然哄堂大笑。',
+   opts:["into", "out", "down", "over"]},
+];
 var curDescribeEx = null;
 var GF_IDX_KEY = 'rollcall2404_gfIdx';
 function gfLoadIdx(){ try { return parseInt(localStorage.getItem(GF_IDX_KEY)) || 0; } catch(e){ return 0; } }
@@ -5698,11 +5717,12 @@ function gfShow(){
   var isRetry = false;
   try { isRetry = (loadWrongQ().indexOf(playerName) > -1) || (loadWrongQ().indexOf(pendingName) > -1); } catch(e) {}
   var yq = gfLoadYesterday();
+  var pool = (getTodayKey() === GF_SPECIAL_DATE && GF_SPECIAL.length) ? GF_SPECIAL : DESCRIBE_EX;
   if (isRetry && yq && yq.length) {
     curDescribeEx = yq[gidx % yq.length];
     gfSaveIdx(gidx + 1);
   } else {
-    curDescribeEx = DESCRIBE_EX[gidx % DESCRIBE_EX.length];
+    curDescribeEx = pool[gidx % pool.length];
     gfSaveIdx(gidx + 1);
     try {
       var log = gfLoadLog();
@@ -5766,7 +5786,8 @@ function gfClose(){ document.getElementById('gf-overlay').classList.remove('acti
 var GF_NOTES = {
   "非谓语": "非谓语动词（不作谓语，用 -ing / -ed / to do）\n1. <span class=\"w\">现在分词 -ing</span>：与逻辑主语是主动关系\n　　the movie starring Jet Li（主演→主动）\n2. <span class=\"w\">过去分词 -ed</span>：与逻辑主语是被动关系\n　　a path characterized by ecology（被…特征化→被动）\n3. <span class=\"w\">不定式 to do</span>：表目的 / 将来 / 未发生\n　　He hoped to provide a platform.（表目的）\n4. <span class=\"w\">动名词 -ing</span>：作主语 / 宾语 / 介词宾语\n　　before starting its adventure.（介词后）",
   "时态语态": "动词时态与语态\n1. <span class=\"w\">一般现在时</span>：常态、客观事实；被动 be+过去分词\n　　Cantonese cuisine values fresh ingredients.\n2. <span class=\"w\">一般过去时</span>：过去发生；被动 was/were+过去分词\n　　Taijiquan was listed in 2020.\n3. <span class=\"w\">现在完成时</span>：have/has+过去分词（持续到现在）\n　　poor sleep has affected millions.\n4. <span class=\"w\">过去完成时</span>：had+过去分词（过去的过去）\n　　the venue had welcomed 200,000 visits.",
-  "定语从句": "定语从句关联词\n1. <span class=\"w\">that / which</span>：指物，作主语或宾语\n　　a technique that is widely used\n2. <span class=\"w\">who / whom</span>：指人\n　　a family member who is ready to help\n3. <span class=\"w\">whose</span>：表所属（…的）\n　　a farmer whose family has farmed this land\n4. <span class=\"w\">where / when / why</span>：关系副词，作状语\n　　Shangri-La, where tradition meets tourism",
+  "定语从句": "定语从句关联词\n1. <span class=\"w\">that / which</span>：指物，作主语或宾语\n　　a technique that is widely used\n2. <span class=\"w\">who / whom</span>：指人\n　　a family member who is ready to help\n3. <span class=\"w\">whose</span>：表所属（…的）\n　　a farmer whose family has farmed this land\n4. <span class=\"w\">where / when / why</span>：关系副词，作状语\n　　Shangri-La, where tradition meets tourism",,
+  "固定搭配": "固定搭配 burst out / burst into\n1. <span class=\"w\">burst out + doing</span>：突然…起来（后接动名词）\n　　burst out laughing（突然大笑）\n　　burst out crying（突然大哭）\n2. <span class=\"w\">burst into + 名词</span>：突然…（后接名词）\n　　burst into tears（突然流泪）\n　　burst into laughter（突然大笑）\n　　burst into flames（突然起火）",
 };
 function showGfSummary(){
   var log = gfLoadLog();
