@@ -115,11 +115,11 @@ window.SILENT_UNLOCK = 'data:audio/wav;base64,UklGRqQCAABXQVZFZm10IBAAAAABAAEAQB
 #gf-overlay .gf-opt.wrong{background:#dc2626;color:#fff;}
 #gf-overlay .gf-opt.disabled{pointer-events:none;opacity:.85;}
 
-#gf-summary-overlay{position:fixed;inset:0;z-index:1000;background:linear-gradient(160deg,#0f172a,#1e293b);display:none;flex-direction:column;align-items:center;justify-content:center;padding:4vh 4vw;text-align:center;color:#fff;overflow:auto;}
+#gf-summary-overlay{position:fixed;inset:0;z-index:1000;background:linear-gradient(160deg,#0f172a,#1e293b);display:none;flex-direction:column;align-items:center;justify-content:flex-start;padding:4vh 4vw;text-align:center;color:#fff;overflow-y:auto;}
 #gf-summary-overlay.active{display:flex;}
 #gf-summary-overlay .gs-title{font-size:4.5vh;color:#93c5fd;font-weight:900;margin-bottom:1vh;letter-spacing:.05em;}
 #gf-summary-overlay .gs-sub{font-size:2.6vh;color:#94a3b8;margin-bottom:3vh;}
-#gf-summary-overlay .gs-list{width:min(88vw,1100px);display:flex;flex-direction:column;gap:2vh;}
+#gf-summary-overlay .gs-list{width:min(88vw,1100px);display:flex;flex-direction:column;gap:2vh;margin:auto 0;}
 #gf-summary-overlay .gs-item{background:#1e293b;border:1px solid #334155;border-radius:1.6vh;padding:2vh 2.5vw;text-align:left;}
 #gf-summary-overlay .gs-num{color:#f59e0b;font-weight:900;font-size:2.6vh;margin-bottom:.6vh;}
 #gf-summary-overlay .gs-sent{font-size:min(3.8vh,2.8vw);font-weight:800;line-height:1.42;margin:.6vh 0;color:#f1f5f9;}
@@ -5313,7 +5313,6 @@ window.GAOKAO_SAMPLE = "data:audio/mpeg;base64,SUQzBAAAAAABIVRYWFgAAAASAAADbWFqb
    ③ 音频、名单、题目、视觉、防串味闸门（v4.1/v4.2）全部保留，零改动。 */
 (function () {
   /* 关闭全部自动调度入口；原函数定义仍保留，可随时恢复 */
-  window.quizAutoReveal = function () {};      /* 不自动呈现侯答/补答名单 */
   window.quizLaunchOpening = function () {};   /* 不自动主持人开场白 / 3 秒自动点名 */
   window.hostOnRoundEnd = function () {};      /* 不自动表扬 / 4 秒自动点下一位 */
   function boot() {
@@ -5327,7 +5326,8 @@ window.GAOKAO_SAMPLE = "data:audio/mpeg;base64,SUQzBAAAAAABIVRYWFgAAAASAAADbWFqb
       } catch (e) {}
     }
     try { primeSpeech(); } catch (e) {}
-    /* 手动点名时首次点击本身就是用户手势，无需静音解锁；不再有任何自动调度 */
+    /* 上次答错/侯答学生自动弹出，继续补答 */
+    try { if (typeof quizAutoReveal === 'function') quizAutoReveal(); } catch (e) {}
   }
   if (document.readyState === 'complete') setTimeout(boot, 60);
   else window.addEventListener('load', function () { setTimeout(boot, 60); });
@@ -5691,17 +5691,30 @@ function gfSaveIdx(i){ try { localStorage.setItem(GF_IDX_KEY, String(i)); } catc
 var GF_LOG_KEY = 'rollcall2404_gfTodayLog';
 function gfLoadLog(){ try { var v = localStorage.getItem(GF_LOG_KEY); if (!v) return {date:'', items:[]}; var o = JSON.parse(v); return (o && o.items) ? o : {date:'', items:[]}; } catch(e){ return {date:'', items:[]}; } }
 function gfSaveLog(log){ try { localStorage.setItem(GF_LOG_KEY, JSON.stringify(log)); } catch(e){} }
+var GF_YESTERDAY_KEY = 'rollcall2404_gfYesterday';
+function gfLoadYesterday(){ try { return JSON.parse(localStorage.getItem(GF_YESTERDAY_KEY) || '[]'); } catch(e){ return []; } }
 function gfShow(){
   var gidx = gfLoadIdx();
-  curDescribeEx = DESCRIBE_EX[gidx % DESCRIBE_EX.length];
-  gfSaveIdx(gidx + 1);
-  try {
-    var log = gfLoadLog();
-    var today = getTodayKey();
-    if (log.date !== today) log = { date: today, items: [] };
-    log.items.push({ s: curDescribeEx.s, correct: curDescribeEx.opts[0], hint: curDescribeEx.hint, src: curDescribeEx.src, kind: curDescribeEx.kind });
-    gfSaveLog(log);
-  } catch(e) {}
+  var isRetry = false;
+  try { isRetry = (loadWrongQ().indexOf(playerName) > -1) || (loadWrongQ().indexOf(pendingName) > -1); } catch(e) {}
+  var yq = gfLoadYesterday();
+  if (isRetry && yq && yq.length) {
+    curDescribeEx = yq[gidx % yq.length];
+    gfSaveIdx(gidx + 1);
+  } else {
+    curDescribeEx = DESCRIBE_EX[gidx % DESCRIBE_EX.length];
+    gfSaveIdx(gidx + 1);
+    try {
+      var log = gfLoadLog();
+      var today = getTodayKey();
+      if (log.date !== today) {
+        if (log.date && log.items.length) { try { localStorage.setItem(GF_YESTERDAY_KEY, JSON.stringify(log.items)); } catch(e){} }
+        log = { date: today, items: [] };
+      }
+      log.items.push({ s: curDescribeEx.s, opts: curDescribeEx.opts, hint: curDescribeEx.hint, src: curDescribeEx.src, kind: curDescribeEx.kind, zh: curDescribeEx.zh });
+      gfSaveLog(log);
+    } catch(e) {}
+  }
   document.getElementById('gf-title').textContent = '✍️ 语法填空（四选一）';
   document.getElementById('gf-sentence').innerHTML = curDescribeEx.s;
   document.getElementById('gf-src').textContent = '来源：' + curDescribeEx.src;
@@ -5767,11 +5780,13 @@ function showGfSummary(){
     var it = items[i];
     var s = String(it.s).replace(/<[^>]*>/g, '');
     s = esc(s).replace('______', '<span class="gs-blank">______</span>');
-    var detail = '答案：<span class="gs-ans">' + esc(it.correct) + '</span>（' + esc(it.hint) + ' · ' + esc(it.src) + '）\n\n' + (GF_NOTES[it.kind] || '');
+    var zh = it.zh ? ('<div style="color:#fde047;font-weight:700;margin-top:.5vh;font-size:min(3vh,2.2vw);">译：' + esc(it.zh) + '</div>') : '';
+    var detail = '答案：<span class="gs-ans">' + esc(it.opts ? it.opts[0] : (it.correct || '')) + '</span>（' + esc(it.hint) + ' · ' + esc(it.src) + '）\n\n' + (GF_NOTES[it.kind] || '');
     var d = document.createElement('div');
     d.className = 'gs-item';
     d.innerHTML = '<div class="gs-num">第 ' + (i + 1) + ' 题</div>'
       + '<div class="gs-sent">' + s + '</div>'
+      + zh
       + '<div class="gs-detail" id="gs-detail-' + i + '">' + detail + '</div>'
       + '<button class="gs-check" onclick="revealGsDetail(' + i + ')">🔍 核对</button>';
     box.appendChild(d);

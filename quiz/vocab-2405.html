@@ -115,11 +115,11 @@ window.SILENT_UNLOCK = 'data:audio/wav;base64,UklGRqQCAABXQVZFZm10IBAAAAABAAEAQB
 #gf-overlay .gf-opt.wrong{background:#dc2626;color:#fff;}
 #gf-overlay .gf-opt.disabled{pointer-events:none;opacity:.85;}
 
-#gf-summary-overlay{position:fixed;inset:0;z-index:1000;background:linear-gradient(160deg,#0f172a,#1e293b);display:none;flex-direction:column;align-items:center;justify-content:center;padding:4vh 4vw;text-align:center;color:#fff;overflow:auto;}
+#gf-summary-overlay{position:fixed;inset:0;z-index:1000;background:linear-gradient(160deg,#0f172a,#1e293b);display:none;flex-direction:column;align-items:center;justify-content:flex-start;padding:4vh 4vw;text-align:center;color:#fff;overflow-y:auto;}
 #gf-summary-overlay.active{display:flex;}
 #gf-summary-overlay .gs-title{font-size:4.5vh;color:#93c5fd;font-weight:900;margin-bottom:1vh;letter-spacing:.05em;}
 #gf-summary-overlay .gs-sub{font-size:2.6vh;color:#94a3b8;margin-bottom:3vh;}
-#gf-summary-overlay .gs-list{width:min(88vw,1100px);display:flex;flex-direction:column;gap:2vh;}
+#gf-summary-overlay .gs-list{width:min(88vw,1100px);display:flex;flex-direction:column;gap:2vh;margin:auto 0;}
 #gf-summary-overlay .gs-item{background:#1e293b;border:1px solid #334155;border-radius:1.6vh;padding:2vh 2.5vw;text-align:left;}
 #gf-summary-overlay .gs-num{color:#f59e0b;font-weight:900;font-size:2.6vh;margin-bottom:.6vh;}
 #gf-summary-overlay .gs-sent{font-size:min(3.8vh,2.8vw);font-weight:800;line-height:1.42;margin:.6vh 0;color:#f1f5f9;}
@@ -5325,7 +5325,6 @@ window.GAOKAO_SAMPLE = "data:audio/mpeg;base64,SUQzBAAAAAABIVRYWFgAAAASAAADbWFqb
    ③ 音频、名单、题目、视觉、防串味闸门（v4.1/v4.2）全部保留，零改动。 */
 (function () {
   /* 关闭全部自动调度入口；原函数定义仍保留，可随时恢复 */
-  window.quizAutoReveal = function () {};      /* 不自动呈现侯答/补答名单 */
   window.quizLaunchOpening = function () {};   /* 不自动主持人开场白 / 3 秒自动点名 */
   window.hostOnRoundEnd = function () {};      /* 不自动表扬 / 4 秒自动点下一位 */
   function boot() {
@@ -5339,7 +5338,8 @@ window.GAOKAO_SAMPLE = "data:audio/mpeg;base64,SUQzBAAAAAABIVRYWFgAAAASAAADbWFqb
       } catch (e) {}
     }
     try { primeSpeech(); } catch (e) {}
-    /* 手动点名时首次点击本身就是用户手势，无需静音解锁；不再有任何自动调度 */
+    /* 上次答错/侯答学生自动弹出，继续补答 */
+    try { if (typeof quizAutoReveal === 'function') quizAutoReveal(); } catch (e) {}
   }
   if (document.readyState === 'complete') setTimeout(boot, 60);
   else window.addEventListener('load', function () { setTimeout(boot, 60); });
@@ -5601,75 +5601,99 @@ window.GAOKAO_SAMPLE = "data:audio/mpeg;base64,SUQzBAAAAAABIVRYWFgAAAASAAADbWFqb
 var DESCRIBE_EX = [
   {kind:'非谓语', hint:'现在分词作后置定语', src:'华师一附中·五月限时训练',
    s:`After that, the movie Taiji Zhang Sanfeng, <span class="gf-blank">______</span> (star) Jet Li, Michelle Yeoh and other stars, was shown on the spot.`,
+   zh:'随后，现场放映了由李连杰、杨紫琼等明星主演的电影《太极张三丰》。',
    opts:["starring", "starred", "to star", "stars"]},
   {kind:'非谓语', hint:'不定式复合结构 for sb. to do', src:'华师一附中·五月限时训练',
    s:`He hoped the occasion would provide a platform for Belgian Taiji enthusiasts <span class="gf-blank">______</span> (display) and communicate.`,
+   zh:'他希望这次活动能为比利时太极爱好者提供展示与交流的平台。',
    opts:["to display", "displaying", "displayed", "display"]},
   {kind:'非谓语', hint:'独立主格·现在分词', src:'湖南师大附中·模拟卷(三)',
    s:`According to a report by the China Sleep Research Society, over 300 million people in China suffer from sleep disorders, nearly half of them <span class="gf-blank">______</span> (require) medical intervention.`,
+   zh:'据中国睡眠研究会的一份报告，中国有3亿多人患有睡眠障碍，其中近一半需要医疗干预。',
    opts:["requiring", "required", "to require", "require"]},
   {kind:'非谓语', hint:'不定式作宾补 lead sb. to do', src:'湖南师大附中·模拟卷(三)',
    s:`Limited daily output has led the studio <span class="gf-blank">______</span> (hire) more artisans.`,
+   zh:'日产量有限，促使工作室雇佣了更多工匠。',
    opts:["to hire", "hiring", "hired", "hire"]},
   {kind:'非谓语', hint:'过去分词作后置定语', src:'江苏雨花台中学·考前适应性训练',
    s:`Since February, Chinese AI models <span class="gf-blank">______</span> (develop) by companies including DeepSeek and MiniMax have overtaken US competitors in token consumption.`,
+   zh:'自2月以来，由DeepSeek和MiniMax等公司开发的中国AI模型，在token消耗上已超过美国竞争对手。',
    opts:["developed", "developing", "to develop", "develop"]},
   {kind:'非谓语', hint:'不定式作后置定语', src:'江苏雨花台中学·考前适应性训练',
    s:`Nvidia's chief executive Jensen Huang stated this month that the production and use of these digital units will continuously drive the healthy development of the world's AI economy in the years <span class="gf-blank">______</span> (come).`,
+   zh:'英伟达首席执行官黄仁勋本月表示，这些数字单元的制造与使用，将在未来几年持续推动世界AI经济的健康发展。',
    opts:["to come", "coming", "come", "came"]},
   {kind:'非谓语', hint:'过去分词作状语', src:'福州一中·5月质量检测',
    s:`However, <span class="gf-blank">______</span> (dress) heavily, we prepared the treats in the cold night air to welcome the Chinese New Year.`,
+   zh:'然而，我们穿着厚厚的衣服，在寒冷的夜风中准备美食，迎接中国新年。',
    opts:["dressed", "dressing", "to dress", "dress"]},
   {kind:'非谓语', hint:'动名词作介词宾语 before doing', src:'福州一中·12月月考',
    s:`Jiaolong underwent maintenance before <span class="gf-blank">______</span> (start) its next adventure.`,
+   zh:'蛟龙号在开始下一次探险之前进行了维护。',
    opts:["starting", "started", "to start", "start"]},
   {kind:'时态语态', hint:'一般过去时·被动语态', src:'华师一附中·五月限时训练',
    s:`In 2020, Taijiquan, based on Taiji philosophy and integrating traditional Chinese health-keeping and combat wisdom, <span class="gf-blank">______</span> (list) in the Representative List of the Intangible Cultural Heritage of Humanity.`,
+   zh:'2020年，基于太极哲学、融合中国传统养生与武学智慧的太极拳，被列入人类非物质文化遗产代表作名录。',
    opts:["was listed", "is listed", "has listed", "were listed"]},
   {kind:'时态语态', hint:'现在完成时', src:'湖南师大附中·模拟卷(三)',
    s:`Actually, poor sleep <span class="gf-blank">______</span> (affect) hundreds of millions of people nationwide in the last decades.`,
+   zh:'事实上，在过去几十年里，睡眠不良已经影响了全国数亿人。',
    opts:["has affected", "affected", "affects", "has been affected"]},
   {kind:'时态语态', hint:'一般现在时·被动语态', src:'湖南师大附中·模拟卷(三)',
    s:`Those with chronic conditions <span class="gf-blank">______</span> (advise) to consult healthcare providers if sleep problems persist.`,
+   zh:'如果睡眠问题持续存在，慢性病患者被建议咨询医疗人员。',
    opts:["are advised", "advised", "have advised", "advise"]},
   {kind:'时态语态', hint:'一般过去时·被动语态', src:'南京二十九中·一模',
    s:`Their work, which is a cornerstone for future quantum computers, <span class="gf-blank">______</span> (announce) on October 7th.`,
+   zh:'他们的研究成果——未来量子计算机的基石——于10月7日公布。',
    opts:["was announced", "is announced", "announced", "has announced"]},
   {kind:'时态语态', hint:'过去完成时', src:'南京外国语学校·10月月考',
    s:`The festival proved economically significant: by the morning of July 21, the main venue alone <span class="gf-blank">______</span> (welcome) over 200,000 visits.`,
+   zh:'这一节日经济意义显著：截至7月21日上午，仅主会场就已接待了超过20万人次。',
    opts:["had welcomed", "has welcomed", "welcomed", "was welcomed"]},
   {kind:'时态语态', hint:'现在完成时·被动语态', src:'南师附中·10月月考',
    s:`A variety of flavors such as chocolate and matcha <span class="gf-blank">______</span> (introduce) recently to cater to evolving tastes.`,
+   zh:'最近推出了巧克力、抹茶等多种口味，以满足不断变化的口味需求。',
    opts:["have been introduced", "have introduced", "were introduced", "are introduced"]},
   {kind:'时态语态', hint:'一般过去时·被动语态', src:'华师一附中·五月适应性考试',
    s:`Since its first overseas store <span class="gf-blank">______</span> (launch) in Vietnam in 2018, Mixue has boasted over 53,000 stores across the globe.`,
+   zh:'自2018年在越南开设首家海外门店以来，蜜雪冰城在全球已拥有超过53000家门店。',
    opts:["was launched", "is launched", "launched", "has launched"]},
   {kind:'时态语态', hint:'现在完成时·被动语态', src:'华师一附中·十月月考',
    s:`This is the heart of Cantonese cuisine, a culinary tradition that <span class="gf-blank">______</span> (celebrate) for its charm and flavor over centuries.`,
+   zh:'这是粤菜的核心，一种几个世纪以来因其魅力与风味而备受推崇的烹饪传统。',
    opts:["has been celebrated", "has celebrated", "was celebrated", "is celebrated"]},
   {kind:'定语从句', hint:'关系代词 that 作主语', src:'湖南师大附中·模拟卷(三)',
    s:`Zhang added that sleep issues are especially common among people with HIV, as some HIV drugs have side effects on the central nervous system <span class="gf-blank">______</span> can disrupt sleep.`,
+   zh:'张补充说，睡眠问题在艾滋病患者中尤为常见，因为一些HIV药物对中枢神经系统有副作用，而这些副作用会扰乱睡眠。',
    opts:["that", "who", "whose", "where"]},
   {kind:'定语从句', hint:'关系代词 whose 表示所属', src:'湖南师大附中·周考',
    s:`Li Dianquan is a local farmer <span class="gf-blank">______</span> family has farmed this land for generations.`,
+   zh:'李殿泉是当地一位农民，他家世代耕种这片土地。',
    opts:["whose", "who", "whom", "which"]},
   {kind:'定语从句', hint:'关系代词 whose 表示所属', src:'南京二十九中·一模',
    s:`Honors poured in from around the world for the Nobel winner, <span class="gf-blank">______</span> work fundamentally reshaped modern physics.`,
+   zh:'世界各地纷纷向这位诺贝尔奖得主致敬，他的研究成果从根本上重塑了现代物理学。',
    opts:["whose", "who", "which", "where"]},
   {kind:'定语从句', hint:'关系副词 where 作地点状语', src:'福建师大附中·考前模拟',
    s:`Further north, in Shangri-La, <span class="gf-blank">______</span> tradition meets tourism, the Ganden Sumtseling Monastery stands as a witness to Tibetan spirituality.`,
+   zh:'再往北，在传统与旅游交汇的香格里拉，松赞林寺见证了藏地精神信仰。',
    opts:["where", "which", "whose", "who"]},
   {kind:'定语从句', hint:'关系代词 that 作主语', src:'福州一中·12月月考',
    s:`In 2017, during a 138-day expedition <span class="gf-blank">______</span> started in February, the submersible's mother ship Xiangyanghong 09 sailed nearly 34,000 km.`,
+   zh:'2017年，在2月启动的为期138天的科考期间，潜水器母船「向阳红09号」航行了近34000公里。',
    opts:["that", "who", "whose", "when"]},
   {kind:'定语从句', hint:'关系代词 that 作主语', src:'福州一中·第一次质量检测',
    s:`Yet, the practice is not only cultural and historical, but a medical technique <span class="gf-blank">______</span> is widely used and researched today.`,
+   zh:'然而，这一疗法不仅是文化和历史的，也是一门如今被广泛使用和研究的医疗技术。',
    opts:["that", "who", "whose", "where"]},
   {kind:'定语从句', hint:'关系代词 who 作主语', src:'福州一中·5月质量检测',
    s:`Therefore, if you are a fan, you needn't wait for June to enjoy this treasure, especially when you have a generous family member <span class="gf-blank">______</span> is ready to treat you all year long.`,
+   zh:'因此，如果你是粉丝，就不必等到六月才享用这份美味，尤其是当你有一位慷慨的家人愿意全年请你吃时。',
    opts:["who", "which", "whose", "where"]},
   {kind:'定语从句', hint:'关系副词 where 作地点状语', src:'湖南师大附中·周测',
    s:`Though the landscape differed, the essence remained unchanged: that familiar village ecosystem <span class="gf-blank">______</span> shopkeepers remember your favorite childhood treats and locals catch up on the latest news.`,
+   zh:'虽然风景不同，但本质未变：在这个熟悉的村庄生态里，店主记得你童年最爱的零食，乡亲们互相聊着最新消息。',
    opts:["where", "which", "whose", "who"]},
 ];
 var curDescribeEx = null;
@@ -5679,17 +5703,30 @@ function gfSaveIdx(i){ try { localStorage.setItem(GF_IDX_KEY, String(i)); } catc
 var GF_LOG_KEY = 'rollcall2405_gfTodayLog';
 function gfLoadLog(){ try { var v = localStorage.getItem(GF_LOG_KEY); if (!v) return {date:'', items:[]}; var o = JSON.parse(v); return (o && o.items) ? o : {date:'', items:[]}; } catch(e){ return {date:'', items:[]}; } }
 function gfSaveLog(log){ try { localStorage.setItem(GF_LOG_KEY, JSON.stringify(log)); } catch(e){} }
+var GF_YESTERDAY_KEY = 'rollcall2405_gfYesterday';
+function gfLoadYesterday(){ try { return JSON.parse(localStorage.getItem(GF_YESTERDAY_KEY) || '[]'); } catch(e){ return []; } }
 function gfShow(){
   var gidx = gfLoadIdx();
-  curDescribeEx = DESCRIBE_EX[gidx % DESCRIBE_EX.length];
-  gfSaveIdx(gidx + 1);
-  try {
-    var log = gfLoadLog();
-    var today = getTodayKey();
-    if (log.date !== today) log = { date: today, items: [] };
-    log.items.push({ s: curDescribeEx.s, correct: curDescribeEx.opts[0], hint: curDescribeEx.hint, src: curDescribeEx.src, kind: curDescribeEx.kind });
-    gfSaveLog(log);
-  } catch(e) {}
+  var isRetry = false;
+  try { isRetry = (loadWrongQ().indexOf(playerName) > -1) || (loadWrongQ().indexOf(pendingName) > -1); } catch(e) {}
+  var yq = gfLoadYesterday();
+  if (isRetry && yq && yq.length) {
+    curDescribeEx = yq[gidx % yq.length];
+    gfSaveIdx(gidx + 1);
+  } else {
+    curDescribeEx = DESCRIBE_EX[gidx % DESCRIBE_EX.length];
+    gfSaveIdx(gidx + 1);
+    try {
+      var log = gfLoadLog();
+      var today = getTodayKey();
+      if (log.date !== today) {
+        if (log.date && log.items.length) { try { localStorage.setItem(GF_YESTERDAY_KEY, JSON.stringify(log.items)); } catch(e){} }
+        log = { date: today, items: [] };
+      }
+      log.items.push({ s: curDescribeEx.s, opts: curDescribeEx.opts, hint: curDescribeEx.hint, src: curDescribeEx.src, kind: curDescribeEx.kind, zh: curDescribeEx.zh });
+      gfSaveLog(log);
+    } catch(e) {}
+  }
   document.getElementById('gf-title').textContent = '✍️ 语法填空（四选一）';
   document.getElementById('gf-sentence').innerHTML = curDescribeEx.s;
   document.getElementById('gf-src').textContent = '来源：' + curDescribeEx.src;
@@ -5755,11 +5792,13 @@ function showGfSummary(){
     var it = items[i];
     var s = String(it.s).replace(/<[^>]*>/g, '');
     s = esc(s).replace('______', '<span class="gs-blank">______</span>');
-    var detail = '答案：<span class="gs-ans">' + esc(it.correct) + '</span>（' + esc(it.hint) + ' · ' + esc(it.src) + '）\n\n' + (GF_NOTES[it.kind] || '');
+    var zh = it.zh ? ('<div style="color:#fde047;font-weight:700;margin-top:.5vh;font-size:min(3vh,2.2vw);">译：' + esc(it.zh) + '</div>') : '';
+    var detail = '答案：<span class="gs-ans">' + esc(it.opts ? it.opts[0] : (it.correct || '')) + '</span>（' + esc(it.hint) + ' · ' + esc(it.src) + '）\n\n' + (GF_NOTES[it.kind] || '');
     var d = document.createElement('div');
     d.className = 'gs-item';
     d.innerHTML = '<div class="gs-num">第 ' + (i + 1) + ' 题</div>'
       + '<div class="gs-sent">' + s + '</div>'
+      + zh
       + '<div class="gs-detail" id="gs-detail-' + i + '">' + detail + '</div>'
       + '<button class="gs-check" onclick="revealGsDetail(' + i + ')">🔍 核对</button>';
     box.appendChild(d);
