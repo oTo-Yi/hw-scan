@@ -166,6 +166,9 @@ nav button.on{color:var(--acc);font-weight:700}
   display:flex;align-items:center;justify-content:center;
 }
 .stu .photobtn.has{background:var(--ok);border-color:var(--ok);color:#052e16}
+.stu .latebtn{flex:0 0 auto;border:none;border-radius:9px;padding:9px 12px;font-size:14px;font-weight:700;background:var(--acc);color:#fff;cursor:pointer}
+.stu.late{border-color:#b45309;background:#3a2410}
+.stu.late .badge{background:#f59e0b;color:#3b2300}
 
 /* ===== 照片查看弹层 ===== */
 .phmodal{
@@ -255,15 +258,16 @@ function load(){
     const s = JSON.parse(localStorage.getItem(LS));
     if(s && typeof s === 'object' && Array.isArray(s.history)){
       if(!s.cur || typeof s.cur !== 'object' || typeof s.cur.done !== 'object'){
-        s.cur = {name:'', date: today(), done:{}};
+        s.cur = {name:'', date: today(), done:{}, late:{}};
       }
       if(typeof s.cur.name !== 'string') s.cur.name = '';
       if(typeof s.cur.date !== 'string') s.cur.date = today();
       if(typeof s.cur.done !== 'object') s.cur.done = {};
+      if(typeof s.cur.late !== 'object') s.cur.late = {};
       return s;
     }
   }catch(e){}
-  return {cur:{name:'', date: today(), done:{}}, history:[]};
+  return {cur:{name:'', date: today(), done:{}, late:{}}, history:[]};
 }
 
 function save(){
@@ -955,34 +959,63 @@ function buildStuList(list, isDone){
 function stuRow(s, isDone){
   const rec = curRecord();
   const d = rec.done[s.sid];
+  const late = rec.late && rec.late[s.sid];
   const readOnly = !!viewId;
   const hasPhoto = !!photoFlags[curRecordId()+'_'+s.sid];
   let phBtn = '';
+  let actBtn = '';
   if(isDone){
     if(hasPhoto){
       phBtn = '<button class="photobtn has" onclick="event.stopPropagation();viewPhoto(\''+s.sid+'\')" title="查看照片">🖼</button>';
     }else if(!readOnly){
       phBtn = '<button class="photobtn" onclick="event.stopPropagation();openCam(\''+s.sid+'\')" title="拍照存档">📷</button>';
     }
+  }else if(!readOnly){
+    actBtn = '<button class="latebtn" onclick="event.stopPropagation();lateSubmit(\''+s.sid+'\')" title="补交并记录延交时间">补交</button>';
+    if(hasPhoto){
+      phBtn = '<button class="photobtn has" onclick="event.stopPropagation();viewPhoto(\''+s.sid+'\')" title="查看照片">🖼</button>';
+    }else{
+      phBtn = '<button class="photobtn" onclick="event.stopPropagation();openCam(\''+s.sid+'\')" title="拍照记录内容">📷</button>';
+    }
   }
   const rowAction = readOnly ? '' : ' onclick="toggleStu(\''+s.sid+'\')"';
-  return '<div class="stu '+(isDone ? 'done' : 'todo')+'"'+rowAction+'>' +
+  let timeTxt;
+  if(isDone){
+    timeTxt = late ? ('延交<br>'+hm(late)) : (hm(d)+'<br>'+(readOnly?'已交':'点击撤销'));
+  }else{
+    timeTxt = readOnly ? '' : '点击补勾';
+  }
+  const badge = isDone ? (late ? '延交' : '已交') : '欠交';
+  const lateCls = late ? ' late' : '';
+  return '<div class="stu '+(isDone ? 'done' : 'todo')+lateCls+'"'+rowAction+'>' +
     '<div class="nm">'+esc(s.name)+'<span class="sid">'+s.sid+'</span></div>' +
-    '<div class="time">'+(isDone ? (hm(d)+'<br>'+(readOnly?'已交':'点击撤销')) : (readOnly?'':'点击补勾'))+'</div>' +
-    phBtn +
-    '<div class="badge">'+(isDone ? '已交' : '欠交')+'</div></div>';
+    '<div class="time">'+timeTxt+'</div>' +
+    actBtn + phBtn +
+    '<div class="badge">'+badge+'</div></div>';
 }
 
 function toggleStu(sid){
   if(viewId) return; // 历史记录只读
   const rec = db.cur;
-  if(rec.done[sid]) delete rec.done[sid];
+  if(rec.done[sid]) { delete rec.done[sid]; if(rec.late) delete rec.late[sid]; }
   else rec.done[sid] = Date.now();
   save();
   updateProgress();
   refreshLists();
   const s = BYSID[sid];
   toast(esc(s ? s.name : sid), rec.done[sid] ? 'ok' : 'dup', rec.done[sid] ? '已补勾' : '已撤销');
+}
+function lateSubmit(sid){
+  if(viewId) return; // 历史记录只读
+  const rec = db.cur;
+  if(!rec.late || typeof rec.late !== 'object') rec.late = {};
+  rec.done[sid] = Date.now();
+  rec.late[sid] = Date.now();
+  save();
+  updateProgress();
+  refreshLists();
+  const s = BYSID[sid];
+  toast(esc(s ? s.name : sid) + ' 已补交（延交）', 'ok', '延交时间 ' + hm(Date.now()));
 }
 
 function missText(record, scope){
@@ -1056,7 +1089,8 @@ function csvFor(record, scope){
   const rows = ['班级,学号,姓名,状态,登记时间'];
   scope.forEach(function(s){
     const d = record.done[s.sid];
-    rows.push([s.cls, s.sid, s.name, d ? '完成' : '未完成', d ? fmt(d) : ''].map(csvCell).join(','));
+    const late = record.late && record.late[s.sid];
+    rows.push([s.cls, s.sid, s.name, d ? (late ? '延交' : '完成') : '未完成', d ? fmt(d) : ''].map(csvCell).join(','));
   });
   return '\ufeff' + rows.join('\n');
 }
