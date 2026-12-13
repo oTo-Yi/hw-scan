@@ -5729,6 +5729,10 @@ function gfShow(){
       gfSaveLog(log);
     } catch(e) {}
   }
+  /* 兜底：昨日复习题等旧数据可能缺少 opts 字段，回退到当前题池的合法题，避免崩溃卡住 */
+  if (!curDescribeEx || !Array.isArray(curDescribeEx.opts) || !curDescribeEx.opts.length) {
+    curDescribeEx = pool[gidx % pool.length];
+  }
   document.getElementById('gf-title').textContent = '✍️ 语法填空（四选一）· 第 ' + roundSteps() + ' / ' + roundSteps() + ' 题';
   document.getElementById('gf-sentence').innerHTML = curDescribeEx.s;
   document.getElementById('gf-src').textContent = '来源：' + curDescribeEx.src;
