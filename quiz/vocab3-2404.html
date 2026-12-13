@@ -214,7 +214,7 @@ window.SILENT_UNLOCK = 'data:audio/wav;base64,UklGRqQCAABXQVZFZm10IBAAAAABAAEAQB
 <script>
 /* ═══════════════════════════════════════════════════
    选必四 UNIT 2 词汇数组（每词独立例句，非模板）
-   选必四U2 — 2026-11-05 从单词表.xlsx 行 2154-2177 提取（24 词）
+   选必四U3 — 从单词表.xlsx 选必四 Unit 3 提取（38 词）
    ═══════════════════════════════════════════════════ */
 var Q = [
   {w:"gateway", s:"The ancient city served as a {{TARGET}} to the Silk Road for centuries.", m:"通向……的门户"},
@@ -841,7 +841,7 @@ function shuffleAndPick(arr, n) {
 }
 
 /* ══════════ 近义词加试（每轮 2 词题 + 1 近义词 + 1 不规则动词四选一 = 共 4 小题） ══════════
-   判定依据：《选必四U2_全词影音索引_最终版.html》每词「同 / 近义」「反义词」栏；
+   判定依据：《选必四U3_全词影音索引_最终版.html》每词「同 / 近义」「反义词」栏；
    索引里没有近义标注的词不出题。 */
 function low(x) { return String(x).toLowerCase(); }
 
@@ -923,7 +923,7 @@ function loadSynQ() {
     btn.onclick = (function (idx) { return function () { checkAnswerSyn(idx); }; })(i2);
     optDiv.appendChild(btn);
   }
-  $('sentence-ctx').textContent = '第 ' + roundNum + ' 组 · 第 ' + (ROUND_SIZE + 1) + ' / ' + roundSteps() + ' 题（近义词加试）· 出自选必四U2词表';
+  $('sentence-ctx').textContent = '第 ' + roundNum + ' 组 · 第 ' + (ROUND_SIZE + 1) + ' / ' + roundSteps() + ' 题（近义词加试）· 出自选必四U3词表';
   $('progress-fill').style.width = (cur / total * 100).toFixed(0) + '%';
 }
 
@@ -1003,7 +1003,7 @@ function pickIrregular() {
   var d = new Date();
   var dayKey = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
   if (st.day !== dayKey) {
-    /* 新的一天 → 按日期种子洗牌，每天题目顺序不同（去掉 be/have/do 后从常用词池出题） */
+    /* 新的一天 → 按日期种子洗牌，每天题目顺序不同（剔除基础词后从较难词池出题） */
     var idxs = [];
     for (var i = 0; i < IRREG.length; i++) idxs.push(i);
     idxs = seededShuffle(idxs, dayKey);
@@ -1099,8 +1099,8 @@ function loadIrrQ() {
     btn.onclick = (function (idx) { return function () { checkAnswerIrr(idx); }; })(n);
     optDiv.appendChild(btn);
   }
-  $('sentence-ctx').textContent = '第 ' + roundNum + ' 组 · 第 ' + roundSteps() + ' / ' + roundSteps() +
-    ' 题（不规则动词 · 四选一）· 每日洗牌出题（去掉 be/have/do）';
+  $('sentence-ctx').textContent = '第 ' + roundNum + ' 组 · 第 ' + (roundSteps() - (DESCRIBE_EX.length ? 1 : 0)) + ' / ' + roundSteps() +
+    ' 题（不规则动词 · 四选一）· 每日洗牌出题（已剔除基础词）';
   $('progress-fill').style.width = (cur / total * 100).toFixed(0) + '%';
 }
 
@@ -1240,7 +1240,7 @@ $('next-btn').onclick = function() {
 };
 
 /* 本轮（本人）答题数 = 词题 + 近义词加试题；只统计本人，不混算前面学生 */
-function roundSteps() { return ROUND_SIZE + (SYN.length ? 1 : 0) + (IRREG.length ? 1 : 0); }
+function roundSteps() { return ROUND_SIZE + (SYN.length ? 1 : 0) + (IRREG.length ? 1 : 0) + (DESCRIBE_EX.length ? 1 : 0); }
 function roundTotalQ() { return Math.max(0, Math.min(cur, total) - studentQStart) + synAsked + irrAsked; }
 function roundWrongCnt() { return roundTotalQ() - correctCount; }
 
@@ -1342,7 +1342,7 @@ $('back-rollcall-btn').onclick = backToRollcall;
 
 $('copy-btn').onclick = function() {
   var totalQ = roundTotalQ();  // 只统计本人本轮答题数（含近义词加试）
-  var text = '【词汇竞答·选必四U2·2404班】' + playerName + ' 得分：' + score + '分（答对' + correctCount + '/' + totalQ + '）';
+  var text = '【词汇竞答·选必四U3·2404班】' + playerName + ' 得分：' + score + '分（答对' + correctCount + '/' + totalQ + '）';
   if (navigator.clipboard) {
     navigator.clipboard.writeText(text).then(function(){
       $('copy-tip').textContent = '✅ 已复制！粘贴到QQ群即可';
@@ -5717,7 +5717,7 @@ function gfShow(){
       gfSaveLog(log);
     } catch(e) {}
   }
-  document.getElementById('gf-title').textContent = '✍️ 语法填空（四选一）';
+  document.getElementById('gf-title').textContent = '✍️ 语法填空（四选一）· 第 ' + roundSteps() + ' / ' + roundSteps() + ' 题';
   document.getElementById('gf-sentence').innerHTML = curDescribeEx.s;
   document.getElementById('gf-src').textContent = '来源：' + curDescribeEx.src;
   var opts = curDescribeEx.opts.slice();
