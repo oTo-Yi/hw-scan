@@ -191,7 +191,7 @@ nav button.on{color:var(--acc);font-weight:700}
   <select id="dateSel" class="datesel" onchange="setView(this.value)"></select>
   <div id="clsbar"></div>
   <input id="jobName" type="text" autocomplete="off" placeholder="输入作业名，如：语文周测卷"
-         oninput="onJobInput(this.value)">
+         oninput="onJobInput(this.value)" onblur="lockJob()">
   <div class="progress">
     <span class="pt" id="progressText">已交 0 / 106</span>
     <div class="track"><div class="fill" id="progressFill"></div></div>
@@ -258,16 +258,17 @@ function load(){
     const s = JSON.parse(localStorage.getItem(LS));
     if(s && typeof s === 'object' && Array.isArray(s.history)){
       if(!s.cur || typeof s.cur !== 'object' || typeof s.cur.done !== 'object'){
-        s.cur = {name:'', date: today(), done:{}, late:{}};
+        s.cur = {name:'', date: today(), done:{}, late:{}, locked:false};
       }
       if(typeof s.cur.name !== 'string') s.cur.name = '';
       if(typeof s.cur.date !== 'string') s.cur.date = today();
       if(typeof s.cur.done !== 'object') s.cur.done = {};
       if(typeof s.cur.late !== 'object') s.cur.late = {};
+      if(typeof s.cur.locked !== 'boolean') s.cur.locked = false;
       return s;
     }
   }catch(e){}
-  return {cur:{name:'', date: today(), done:{}, late:{}}, history:[]};
+  return {cur:{name:'', date: today(), done:{}, late:{}, locked:false}, history:[]};
 }
 
 function save(){
@@ -480,9 +481,21 @@ function setFilter(c){
   render();
 }
 
+function jobFixed(){
+  return !!db.cur.locked || Object.keys(db.cur.done).length > 0;
+}
 function onJobInput(v){
+  if(jobFixed()) return;
   db.cur.name = v;
   save();
+}
+function lockJob(){
+  if(viewId || jobFixed()) return;
+  if(!db.cur.name.trim()) return;
+  db.cur.locked = true;
+  save();
+  renderTop();
+  toast('任务已固定', 'ok', '标题不可再改；要改请「清空本次」开新作业');
 }
 
 function renderTop(){
@@ -496,7 +509,7 @@ function renderTop(){
   }
   const jn = document.getElementById('jobName');
   if(jn){
-    jn.disabled = !!viewId;
+    jn.disabled = !!viewId || jobFixed();
     if(document.activeElement !== jn){
       const v = db.cur.name || '';
       if(jn.value !== v) jn.value = v;
@@ -526,6 +539,7 @@ function show(t){
   if(tab === t) return;
   if(tab === 'scan') stopScan();
   tab = t;
+  window._q = '';
   render();
 }
 
@@ -695,6 +709,7 @@ function onScan(txt){
     return;
   }
   db.cur.done[sid] = Date.now();
+  if(db.cur.name.trim()) db.cur.locked = true;
   save();
   beep();
   doVibrate();
@@ -897,6 +912,7 @@ async function onPhotos(files){
     if(!s){ unk++; return; }
     if(db.cur.done[sid]){ dup++; return; }
     db.cur.done[sid] = Date.now();
+    if(db.cur.name.trim()) db.cur.locked = true;
     hit++;
     names.push(s.name);
   });
@@ -944,7 +960,7 @@ function refreshLists(){
 }
 
 function buildStuList(list, isDone){
-  if(!list.length) return '<div class="empty">'+(isDone ? '暂无已交记录' : '🎉 全部已交')+'</div>';
+  if(!list.length) return '<div class="empty">'+(window._q ? (isDone ? '没有匹配的已交' : '没有匹配的欠交') : (isDone ? '暂无已交记录' : '🎉 全部已交'))+'</div>';
   const classes = filter === '全部' ? CLASSES : [filter];
   let html = '';
   classes.forEach(function(cls){
@@ -998,10 +1014,11 @@ function toggleStu(sid){
   if(viewId) return; // 历史记录只读
   const rec = db.cur;
   if(rec.done[sid]) { delete rec.done[sid]; if(rec.late) delete rec.late[sid]; }
-  else rec.done[sid] = Date.now();
+  else { rec.done[sid] = Date.now(); if(rec.name.trim()) rec.locked = true; }
   save();
   updateProgress();
   refreshLists();
+  if(tab === 'hist' && typeof refreshHistLists === 'function') refreshHistLists();
   const s = BYSID[sid];
   toast(esc(s ? s.name : sid), rec.done[sid] ? 'ok' : 'dup', rec.done[sid] ? '已补勾' : '已撤销');
 }
@@ -1011,9 +1028,11 @@ function lateSubmit(sid){
   if(!rec.late || typeof rec.late !== 'object') rec.late = {};
   rec.done[sid] = Date.now();
   rec.late[sid] = Date.now();
+  if(rec.name.trim()) rec.locked = true;
   save();
   updateProgress();
   refreshLists();
+  if(tab === 'hist' && typeof refreshHistLists === 'function') refreshHistLists();
   const s = BYSID[sid];
   toast(esc(s ? s.name : sid) + ' 已补交（延交）', 'ok', '延交时间 ' + hm(Date.now()));
 }
@@ -1166,21 +1185,40 @@ function renderLabels(){
 }
 
 function renderHist(p){
-  const curDone = Object.keys(db.cur.done).length;
+  const scopeNow = curRoster();
+  const curDone = scopeNow.filter(function(s){ return db.cur.done[s.sid]; }).length;
   p.innerHTML =
     '<div class="card">' +
       '<h3>🕘 本次记录</h3>' +
       '<div class="ti"><b>'+esc(db.cur.name || '未命名作业')+'</b><span>'+esc(db.cur.date || today())+'</span></div>' +
-      '<div class="cnt">已交 '+curDone+' / '+ROSTER.length+' 人</div>' +
+      '<div class="cnt">已交 '+curDone+' / '+scopeNow.length+' 人</div>' +
       '<div class="btnrow">' +
         '<button class="btn primary" onclick="saveCurrent()">💾 保存本次记录</button>' +
         '<button class="btn" onclick="exportCurrentCsv()">⬇️ 导出本次CSV</button>' +
       '</div>' +
       '<button class="btn danger" onclick="resetCurrent()">🗑 清空本次（开始新作业）</button>' +
     '</div>' +
+    '<h3 class="sec">🔴 欠交 <b id="histMissCount"></b></h3><div id="histMissList"></div>' +
+    '<h3 class="sec">🟢 已交 <b id="histDoneCount"></b></h3><div id="histDoneList"></div>' +
     '<h3 class="sec">📚 历史记录</h3>' +
     '<div id="histList"></div>';
   renderHistList();
+  refreshHistLists();
+}
+
+function refreshHistLists(){
+  const rec = curRecord();
+  const scope = curRoster();
+  const miss = scope.filter(function(s){ return !rec.done[s.sid]; });
+  const done = scope.filter(function(s){ return rec.done[s.sid]; });
+  const mc = document.getElementById('histMissCount');
+  if(mc) mc.textContent = miss.length + ' 人';
+  const dc = document.getElementById('histDoneCount');
+  if(dc) dc.textContent = done.length + ' 人';
+  const ml = document.getElementById('histMissList');
+  if(ml) ml.innerHTML = buildStuList(miss, false);
+  const dl = document.getElementById('histDoneList');
+  if(dl) dl.innerHTML = buildStuList(done, true);
 }
 
 function renderHistList(){
@@ -1235,7 +1273,7 @@ function resetCurrent(){
   Object.keys(photoFlags).forEach(function(k){ if(k.indexOf('cur_') === 0) delete photoFlags[k]; });
   saveFlags();
   viewId = null;
-  db.cur = {name:'', date: today(), done:{}};
+  db.cur = {name:'', date: today(), done:{}, late:{}, locked:false};
   save();
   render();
   toast('已清空', 'ok', '可以开始新作业');
