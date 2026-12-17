@@ -192,6 +192,10 @@ nav button.on{color:var(--acc);font-weight:700}
   <div id="clsbar"></div>
   <input id="jobName" type="text" autocomplete="off" placeholder="输入作业名，如：语文周测卷"
          oninput="onJobInput(this.value)" onblur="lockJob()">
+  <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+    <button class="btn" id="setupTaskBtn" onclick="setupTask()">➕ 设立检查任务</button>
+    <span id="taskHint" style="font-size:12px;color:var(--dim)"></span>
+  </div>
   <div class="progress">
     <span class="pt" id="progressText">已交 0 / 106</span>
     <div class="track"><div class="fill" id="progressFill"></div></div>
@@ -238,7 +242,7 @@ let db = load();
 let tab = 'scan';
 let filter = localStorage.getItem(FILTER_KEY) || '全部';
 let camId = localStorage.getItem(CAM_KEY) || '';
-let viewId = null;           // null=本次(db.cur)，否则为历史记录 id
+let viewId = null;           // null=本次(curTask())，否则为历史记录 id
 let pendingPhotoSid = null;  // 待拍照的学生 sid
 let camStream = null;        // 应用内拍照的摄像头流
 let photoFlags = {};
@@ -265,10 +269,23 @@ function load(){
       if(typeof s.cur.done !== 'object') s.cur.done = {};
       if(typeof s.cur.late !== 'object') s.cur.late = {};
       if(typeof s.cur.locked !== 'boolean') s.cur.locked = false;
+      if(!s.tasks || typeof s.tasks !== 'object') s.tasks = {};
+      var fkey0 = localStorage.getItem('hwFilter_v2') || '全部';
+      if(!s.tasks[fkey0]) s.tasks[fkey0] = s.cur;
+      ['全部','2404','2405'].forEach(function(k){
+        var t = s.tasks[k];
+        if(!t || typeof t !== 'object') t = s.tasks[k] = {name:'', date: today(), done:{}, late:{}, locked:false};
+        if(typeof t.name !== 'string') t.name = '';
+        if(typeof t.date !== 'string') t.date = today();
+        if(typeof t.done !== 'object') t.done = {};
+        if(typeof t.late !== 'object') t.late = {};
+        if(typeof t.locked !== 'boolean') t.locked = false;
+      });
       return s;
     }
   }catch(e){}
-  return {cur:{name:'', date: today(), done:{}, late:{}, locked:false}, history:[]};
+  function _blankTask(){ return {name:'', date: today(), done:{}, late:{}, locked:false}; }
+  return {cur:_blankTask(), tasks:{'全部':_blankTask(),'2404':_blankTask(),'2405':_blankTask()}, history:[]};
 }
 
 function save(){
@@ -277,9 +294,9 @@ function save(){
 
 /* ===== 日期视图 ===== */
 function curRecord(){
-  if(!viewId) return db.cur;
+  if(!viewId) return curTask();
   const h = db.history.find(function(x){ return x.id === viewId; });
-  return h || db.cur;
+  return h || curTask();
 }
 function curRecordId(){
   return viewId || 'cur';
@@ -291,7 +308,7 @@ function renderDateSel(){
   const sel = document.getElementById('dateSel');
   if(!sel) return;
   const opts = [];
-  opts.push('<option value="cur"'+ (viewId ? '' : ' selected') +'>🕐 本次 · ' + esc(db.cur.name || '未命名') + '（' + (db.cur.date || today()) + '）</option>');
+  opts.push('<option value="cur"'+ (viewId ? '' : ' selected') +'>🕐 本次 · ' + esc(curTask().name || '未命名') + '（' + (curTask().date || today()) + '）</option>');
   db.history.slice().reverse().forEach(function(h){
     opts.push('<option value="'+h.id+'"'+ (viewId === h.id ? ' selected' : '') +'>📚 ' + esc(h.name) + '（' + esc(h.date) + '）</option>');
   });
@@ -481,18 +498,24 @@ function setFilter(c){
   render();
 }
 
+function curTask(){
+  if(!db.tasks) db.tasks = {};
+  if(!db.tasks[filter]) db.tasks[filter] = {name:'', date: today(), done:{}, late:{}, locked:false};
+  return db.tasks[filter];
+}
 function jobFixed(){
-  return !!db.cur.locked || Object.keys(db.cur.done).length > 0;
+  var _t = curTask();
+  return !!_t.locked || Object.keys(_t.done).length > 0;
 }
 function onJobInput(v){
   if(jobFixed()) return;
-  db.cur.name = v;
+  curTask().name = v;
   save();
 }
 function lockJob(){
   if(viewId || jobFixed()) return;
-  if(!db.cur.name.trim()) return;
-  db.cur.locked = true;
+  if(!curTask().name.trim()) return;
+  curTask().locked = true;
   save();
   renderTop();
   toast('任务已固定', 'ok', '标题不可再改；要改请「清空本次」开新作业');
@@ -511,10 +534,12 @@ function renderTop(){
   if(jn){
     jn.disabled = !!viewId || jobFixed();
     if(document.activeElement !== jn){
-      const v = db.cur.name || '';
+      const v = curTask().name || '';
       if(jn.value !== v) jn.value = v;
     }
   }
+  const th = document.getElementById('taskHint');
+  if(th) th.textContent = viewId ? '历史记录只读' : (jobFixed() ? '🔒 本班任务已固定' : '输入作业名，离开输入框即固定');
   const ds = document.getElementById('dateSub');
   if(ds) ds.textContent = curRecord().date || today();
   renderDateSel();
@@ -704,16 +729,16 @@ function onScan(txt){
     toast('未匹配', 'err', sid ? ('条码：'+esc(sid)+'，不在花名册') : '请对准条码重试');
     return;
   }
-  if(db.cur.done[sid]){
-    toast(esc(s.name), 'dup', '已记录过 · '+hm(db.cur.done[sid]));
+  if(curTask().done[sid]){
+    toast(esc(s.name), 'dup', '已记录过 · '+hm(curTask().done[sid]));
     return;
   }
-  db.cur.done[sid] = Date.now();
-  if(db.cur.name.trim()) db.cur.locked = true;
+  curTask().done[sid] = Date.now();
+  if(curTask().name.trim()) curTask().locked = true;
   save();
   beep();
   doVibrate();
-  const left = curRoster().filter(function(x){ return !db.cur.done[x.sid]; }).length;
+  const left = curRoster().filter(function(x){ return !curTask().done[x.sid]; }).length;
   const offFilter = filter !== '全部' && s.cls !== filter;
   toast(esc(s.name), 'ok', (offFilter ? ('⚠️ '+esc(s.cls)+'班 · ') : '') + '剩余 '+left+' 人未交');
   updateProgress();
@@ -910,9 +935,9 @@ async function onPhotos(files){
   found.forEach(function(sid){
     const s = BYSID[sid];
     if(!s){ unk++; return; }
-    if(db.cur.done[sid]){ dup++; return; }
-    db.cur.done[sid] = Date.now();
-    if(db.cur.name.trim()) db.cur.locked = true;
+    if(curTask().done[sid]){ dup++; return; }
+    curTask().done[sid] = Date.now();
+    if(curTask().name.trim()) curTask().locked = true;
     hit++;
     names.push(s.name);
   });
@@ -1012,7 +1037,7 @@ function stuRow(s, isDone){
 
 function toggleStu(sid){
   if(viewId) return; // 历史记录只读
-  const rec = db.cur;
+  const rec = curTask();
   if(rec.done[sid]) { delete rec.done[sid]; if(rec.late) delete rec.late[sid]; }
   else { rec.done[sid] = Date.now(); if(rec.name.trim()) rec.locked = true; }
   save();
@@ -1024,7 +1049,7 @@ function toggleStu(sid){
 }
 function lateSubmit(sid){
   if(viewId) return; // 历史记录只读
-  const rec = db.cur;
+  const rec = curTask();
   if(!rec.late || typeof rec.late !== 'object') rec.late = {};
   rec.done[sid] = Date.now();
   rec.late[sid] = Date.now();
@@ -1135,13 +1160,15 @@ function dlCsv(){
 }
 
 function exportCurrentCsv(){
-  downloadFile(csvFor(db.cur, curRoster()), csvName(db.cur, filter === '全部' ? '两班' : filter), 'text/csv');
+  downloadFile(csvFor(curTask(), curRoster()), csvName(curTask(), filter === '全部' ? '两班' : filter), 'text/csv');
 }
 
 function exportHistCsv(id){
   const h = db.history.find(function(x){ return x.id === id; });
   if(!h) return;
-  downloadFile(csvFor(h, ROSTER), csvName(h, '两班'), 'text/csv');
+  const hcls = (h.cls && h.cls !== '全部') ? h.cls : '';
+  const sc = hcls ? ROSTER.filter(function(s){ return s.cls === hcls; }) : ROSTER;
+  downloadFile(csvFor(h, sc), csvName(h, hcls || '两班'), 'text/csv');
 }
 
 function labelScope(){
@@ -1186,11 +1213,11 @@ function renderLabels(){
 
 function renderHist(p){
   const scopeNow = curRoster();
-  const curDone = scopeNow.filter(function(s){ return db.cur.done[s.sid]; }).length;
+  const curDone = scopeNow.filter(function(s){ return curTask().done[s.sid]; }).length;
   p.innerHTML =
     '<div class="card">' +
       '<h3>🕘 本次记录</h3>' +
-      '<div class="ti"><b>'+esc(db.cur.name || '未命名作业')+'</b><span>'+esc(db.cur.date || today())+'</span></div>' +
+      '<div class="ti"><b>'+esc(curTask().name || '未命名作业')+'</b><span>'+esc(curTask().date || today())+'</span></div>' +
       '<div class="cnt">已交 '+curDone+' / '+scopeNow.length+' 人</div>' +
       '<div class="btnrow">' +
         '<button class="btn primary" onclick="saveCurrent()">💾 保存本次记录</button>' +
@@ -1230,9 +1257,11 @@ function renderHistList(){
   }
   el.innerHTML = db.history.slice().reverse().map(function(h){
     const done = Object.keys(h.done).length;
+    const hcls = (h.cls && h.cls !== '全部') ? h.cls : '';
+    const htot = hcls ? ROSTER.filter(function(s){ return s.cls === hcls; }).length : ROSTER.length;
     return '<div class="card">' +
       '<div class="ti"><b>'+esc(h.name)+'</b><span>'+esc(h.date)+' · '+fmt(h.ts)+'</span></div>' +
-      '<div class="cnt">已交 '+done+' / '+ROSTER.length+' 人</div>' +
+      '<div class="cnt">已交 '+done+' / '+htot+' 人'+(hcls ? ' · '+hcls+'班' : '')+'</div>' +
       '<div class="btnrow">' +
         '<button class="btn" onclick="exportHistCsv(\''+h.id+'\')">⬇️ 导出</button>' +
         '<button class="btn danger" onclick="delHist(\''+h.id+'\')">🗑 删除</button>' +
@@ -1242,20 +1271,23 @@ function renderHistList(){
 }
 
 function saveCurrent(){
-  if(!db.cur.name.trim()){
+  const t = curTask();
+  if(!t.name.trim()){
     toast('请先输入作业名', 'err', '在顶部填写本次作业名称');
     return;
   }
   const hid = 'h' + Date.now();
   db.history.push({
     id: hid,
-    name: db.cur.name,
-    date: db.cur.date || today(),
-    done: Object.assign({}, db.cur.done),
+    name: t.name,
+    date: t.date || today(),
+    cls: filter,
+    done: Object.assign({}, t.done),
+    late: Object.assign({}, t.late || {}),
     ts: Date.now()
   });
   // 快照本次的照片标记与数据到历史记录
-  Object.keys(db.cur.done).forEach(function(sid){
+  Object.keys(t.done).forEach(function(sid){
     const ck = 'cur_' + sid, nk = hid + '_' + sid;
     if(photoFlags[ck]) photoFlags[nk] = 1;
     photoGet(ck).then(function(d){ if(d) photoPut(nk, d); });
@@ -1263,17 +1295,39 @@ function saveCurrent(){
   saveFlags();
   save();
   renderHistList();
-  toast('已保存', 'ok', db.cur.name);
+  if(tab === 'hist' && typeof refreshHistLists === 'function') refreshHistLists();
+  toast('已保存', 'ok', t.name);
 }
 
-function resetCurrent(){
-  if((Object.keys(db.cur.done).length || db.cur.name) &&
-     !confirm('确定清空本次勾选并开始新作业？（已保存的历史不受影响）')) return;
-  // 清空本次照片标记
-  Object.keys(photoFlags).forEach(function(k){ if(k.indexOf('cur_') === 0) delete photoFlags[k]; });
+function clearTaskPhotos(){
+  // 只清当前班级范围的本次照片标记（按班各存一份任务）
+  curRoster().forEach(function(s){ delete photoFlags['cur_' + s.sid]; });
   saveFlags();
+}
+function setupTask(){
+  if(viewId){ toast('历史记录只读', 'dup', '请切回「本次」'); return; }
+  const scopeName = filter === '全部' ? '两班' : filter + '班';
+  const t = curTask();
+  if(Object.keys(t.done).length > 0 || t.name.trim()){
+    if(!confirm('为 ' + scopeName + ' 设立新的检查任务？\n' + scopeName + ' 本次的勾选记录会清空（已保存的历史不受影响）。')) return;
+  }
+  clearTaskPhotos();
+  db.tasks[filter] = {name:'', date: today(), done:{}, late:{}, locked:false};
+  save();
   viewId = null;
-  db.cur = {name:'', date: today(), done:{}, late:{}, locked:false};
+  render();
+  const jn = document.getElementById('jobName');
+  if(jn){ jn.disabled = false; jn.value = ''; jn.focus(); }
+  toast('已设立 ' + scopeName + ' 的新检查任务', 'ok', '在顶部输入作业名');
+}
+function resetCurrent(){
+  const t = curTask();
+  const scopeName = filter === '全部' ? '两班' : filter + '班';
+  if((Object.keys(t.done).length || t.name) &&
+     !confirm('确定清空 ' + scopeName + ' 本次的勾选并开始新作业？（已保存的历史不受影响，其他班的任务不受影响）')) return;
+  clearTaskPhotos();
+  viewId = null;
+  db.tasks[filter] = {name:'', date: today(), done:{}, late:{}, locked:false};
   save();
   render();
   toast('已清空', 'ok', '可以开始新作业');
