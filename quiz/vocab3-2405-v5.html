@@ -437,7 +437,10 @@ $('name-btn').onclick = function() {
 /* ══════════ 点名联动 & 答错红名补答队列 ══════════ */
 var quizActive = false;
 var studentQStart = 0;       // 当前学生本轮起始题号（结果页只统计本人本轮答题数）
-var WRONG_KEY = 'xuanbisi4_unit1_2405_wrongq';
+var WRONG_KEY = 'rollcall2405_u3_wrongq';
+var WRONG_KEY_LEGACY = 'xuanbisi4_unit1_2405_wrongq';
+var WRONG_KEY_BAK = 'rollcall2405_u3_wrongq_bak';
+var WRONG_HIST_KEY = 'rollcall2405_wrongHist';
 var LASTNAME_KEY = 'xuanbisi4_unit1_2405_lastname';
 
 /* ══════════ 答题人确认 & 侯答人机制 ══════════
@@ -644,8 +647,44 @@ window.addEventListener('error', function (ev) {
   if (ev && ev.message) reportError(ev.message + (ev.lineno ? '（第 ' + ev.lineno + ' 行）' : ''));
 });
 
-function loadWrongQ() { try { return JSON.parse(localStorage.getItem(WRONG_KEY) || '[]'); } catch(e) { return []; } }
-function saveWrongQ(q) { try { localStorage.setItem(WRONG_KEY, JSON.stringify(q)); } catch(e) {} }
+function _wqParse(v){ try { var a = JSON.parse(v); return Array.isArray(a) ? a.filter(function(x){ return typeof x === 'string' && x; }) : null; } catch(e){ return null; } }
+function loadWrongQ() {
+  try {
+    var v = localStorage.getItem(WRONG_KEY);
+    if (v !== null) { var a = _wqParse(v); if (a) return a; }
+    var b = localStorage.getItem(WRONG_KEY_BAK);
+    if (b !== null) { var a2 = _wqParse(b); if (a2) return a2; }
+    var l = localStorage.getItem(WRONG_KEY_LEGACY);
+    if (l !== null) { var a3 = _wqParse(l); if (a3) return a3; }
+  } catch(e) {}
+  return [];
+}
+function saveWrongQ(q) { try { var s = JSON.stringify(q); localStorage.setItem(WRONG_KEY, s); localStorage.setItem(WRONG_KEY_BAK, s); } catch(e) {} }
+function loadWrongHist(){ try { var o = JSON.parse(localStorage.getItem(WRONG_HIST_KEY) || '{}'); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; } catch(e){ return {}; } }
+function saveWrongHist(o){ try { localStorage.setItem(WRONG_HIST_KEY, JSON.stringify(o)); } catch(e){} }
+function markWrongName(name){
+  name = name || (typeof playerName !== 'undefined' ? playerName : '') || (typeof pendingName !== 'undefined' ? pendingName : '');
+  if(!name) return;
+  var wq = loadWrongQ();
+  if(wq.indexOf(name) === -1){ wq.push(name); saveWrongQ(wq); }
+  try {
+    var hist = loadWrongHist();
+    var td = getTodayKey();
+    if(!Array.isArray(hist[td])) hist[td] = [];
+    if(hist[td].indexOf(name) === -1) hist[td].push(name);
+    var ks = Object.keys(hist).sort();
+    while(ks.length > 40){ delete hist[ks.shift()]; }
+    saveWrongHist(hist);
+  } catch(e){}
+  try { if(typeof renderWrongQueue === 'function') renderWrongQueue(); } catch(e){}
+}
+function prevDayWrongNames(){
+  var hist = loadWrongHist();
+  var td = getTodayKey();
+  var ks = Object.keys(hist).filter(function(k){ return k < td && Array.isArray(hist[k]) && hist[k].length; }).sort();
+  return ks.length ? hist[ks[ks.length-1]].slice() : [];
+}
+(function(){ try { if(localStorage.getItem(WRONG_KEY) === null){ var a = loadWrongQ(); if(a.length) saveWrongQ(a); } } catch(e){} })();
 
 function beginQuiz() {
   quizActive = true;
@@ -944,6 +983,7 @@ function checkAnswerSyn(idx) {
     btns[idx].classList.add('wrong');
     $('feedback').className = 'fb-wrong';
     $('feedback').innerHTML = '❌ 错误！' + e.w + ' 最接近的是：' + e.syn.join(' / ') + '　' + synExplain(e);
+    try { markWrongName(); } catch(e) {}
   }
   $('score').textContent = score;
   $('streak').textContent = streak;
@@ -1122,6 +1162,7 @@ function checkAnswerIrr(idx) {
     btns[idx].classList.add('wrong');
     $('feedback').className = 'fb-wrong';
     $('feedback').innerHTML = '❌ 错误！正确形式：' + it.b + ' → ' + it.p + ' / ' + it.pp + '（' + it.m + '）';
+    try { markWrongName(); } catch(e) {}
   }
   $('score').textContent = score;
   $('streak').textContent = streak;
@@ -1190,6 +1231,7 @@ function checkAnswer(idx) {
     btns[idx].classList.add('wrong');
     $('feedback').textContent = '❌ 错误！正确答案是：' + L[q._newA] + '. ' + q.o[q.a];
     $('feedback').className = 'fb-wrong';
+    try { markWrongName(); } catch(e) {}
     if (lives <= 0) {
       $('sentence-trans').textContent = q.s.replace(/\{\{TARGET\}\}/g, q.w);
       $('sentence-trans').style.display = 'block';
@@ -5181,6 +5223,11 @@ window.quizAutoReveal = function () {
   /* 长期请假（out:true）的学生不参与自动呈现；队列合并：下次侯答名单优先，其次按首次答错顺序；同名去重 */
   nw = nw.filter(function (n) { return outN.indexOf(n) === -1; });
   wq = wq.filter(function (n) { return outN.indexOf(n) === -1; });
+  try {
+    var pw = (typeof prevDayWrongNames === 'function') ? prevDayWrongNames() : [];
+    pw = pw.filter(function (n) { return outN.indexOf(n) === -1 && wq.indexOf(n) > -1; });
+    if (pw.length) wq = pw.concat(wq.filter(function (n) { return pw.indexOf(n) < 0; }));
+  } catch (e) {}
   var queue = nw.concat(wq.filter(function (n) { return nw.indexOf(n) < 0; }));
   var nm = queue[0] || null;
   var waiter = queue[1] || null;
@@ -5252,11 +5299,41 @@ function gfLoadRetryLog(){ try { var v=localStorage.getItem(GF_RLOG_KEY); if(!v)
 function gfSaveRetryLog(log){ try { localStorage.setItem(GF_RLOG_KEY, JSON.stringify(log)); } catch(e){} }
 var GF_YESTERDAY_KEY = 'rollcall2405_gfYesterday';
 function gfLoadYesterday(){ try { return JSON.parse(localStorage.getItem(GF_YESTERDAY_KEY) || '[]'); } catch(e){ return []; } }
+var GF_LOGS_KEY = 'rollcall2405_gfLogs';
+function gfLoadLogs(){ try { var o = JSON.parse(localStorage.getItem(GF_LOGS_KEY) || '{}'); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; } catch(e){ return {}; } }
+function gfSaveLogs(o){ try { localStorage.setItem(GF_LOGS_KEY, JSON.stringify(o)); } catch(e){} }
+/* 日期滚动：把上一天的语法日志按日期归档；补做题取「上一个上课日」的题（自动跳过周末/放假） */
+function gfRollDay(){
+  try {
+    var log = gfLoadLog();
+    var today = getTodayKey();
+    if (log.date !== today) {
+      if (log.date && log.items && log.items.length) {
+        var logs = gfLoadLogs();
+        logs[log.date] = log.items;
+        var ks = Object.keys(logs).sort();
+        while (ks.length > 40) { delete logs[ks.shift()]; }
+        gfSaveLogs(logs);
+      }
+      gfSaveLog({ date: today, items: [] });
+    }
+  } catch(e){}
+}
+function gfPrevDayItems(){
+  try {
+    var logs = gfLoadLogs();
+    var today = getTodayKey();
+    var ks = Object.keys(logs).filter(function(k){ return k < today && logs[k] && logs[k].length; }).sort();
+    if (ks.length) return logs[ks[ks.length-1]];
+  } catch(e){}
+  return gfLoadYesterday();
+}
 function gfShow(){
+  gfRollDay();
   var gidx = gfLoadIdx();
   var isRetry = false;
   try { isRetry = (loadWrongQ().indexOf(playerName) > -1) || (loadWrongQ().indexOf(pendingName) > -1); } catch(e) {}
-  var yq = gfLoadYesterday();
+  var yq = gfPrevDayItems();
   var pool = (getTodayKey() === GF_SPECIAL_DATE && GF_SPECIAL.length) ? GF_SPECIAL : DESCRIBE_EX;
   if (isRetry && yq && yq.length) {
     curDescribeEx = yq[gidx % yq.length];
@@ -5274,10 +5351,7 @@ function gfShow(){
     try {
       var log = gfLoadLog();
       var today = getTodayKey();
-      if (log.date !== today) {
-        if (log.date && log.items.length) { try { localStorage.setItem(GF_YESTERDAY_KEY, JSON.stringify(log.items)); } catch(e){} }
-        log = { date: today, items: [] };
-      }
+      if (log.date !== today) log = { date: today, items: [] };
       log.items.push({ s: curDescribeEx.s, opts: curDescribeEx.opts, src: curDescribeEx.src, kind: curDescribeEx.kind, zh: curDescribeEx.zh });
       gfSaveLog(log);
     } catch(e) {}
@@ -5309,7 +5383,7 @@ function gfPick(idx){
   var btns = document.getElementById('gf-options').getElementsByClassName('gf-opt');
   for (var i = 0; i < btns.length; i++) btns[i].classList.add('disabled');
   if (idx === curDescribeEx._correct) btns[idx].classList.add('correct');
-  else { btns[idx].classList.add('wrong'); btns[curDescribeEx._correct].classList.add('correct'); }
+  else { btns[idx].classList.add('wrong'); btns[curDescribeEx._correct].classList.add('correct'); try { markWrongName(); } catch(e) {} }
   setTimeout(function(){
     gfClose();
     try { showQuizResult(); } catch(e){}
@@ -5516,6 +5590,8 @@ window.GAOKAO_SAMPLE = "data:audio/mpeg;base64,SUQzBAAAAAABIVRYWFgAAAASAAADbWFqb
       } catch (e) {}
     }
     try { primeSpeech(); } catch (e) {}
+    /* 语法日志按日滚动：上一个上课日的题 → 补做复习题（不用等出题才滚动） */
+    try { if (typeof gfRollDay === 'function') gfRollDay(); } catch (e) {}
     /* 上次答错/侯答学生自动弹出，继续补答 */
     try { if (typeof quizAutoReveal === 'function') quizAutoReveal(); } catch (e) {}
   }
