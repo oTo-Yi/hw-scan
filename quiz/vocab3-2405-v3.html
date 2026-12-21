@@ -121,6 +121,9 @@ window.SILENT_UNLOCK = 'data:audio/wav;base64,UklGRqQCAABXQVZFZm10IBAAAAABAAEAQB
 #gf-summary-overlay .gs-sub{font-size:2.6vh;color:#94a3b8;margin-bottom:3vh;}
 #gf-summary-overlay .gs-list{width:min(88vw,1100px);display:flex;flex-direction:column;gap:2vh;margin:auto 0;}
 #gf-summary-overlay .gs-sec{font-size:3vh;font-weight:900;color:#93c5fd;margin-top:2vh;letter-spacing:.05em;}
+#gf-summary-overlay .gs-irr{width:100%;text-align:left;font-size:min(3.6vh,2.6vw);font-weight:800;color:#e2e8f0;padding:.9vh 2.5vw;background:#1e293b;border:1px solid #334155;border-radius:1.2vh;letter-spacing:.01em;}
+#gf-summary-overlay .gs-irr b{color:#fde047;font-weight:900;}
+#gf-summary-overlay .gs-irr-m{color:#94a3b8;font-weight:600;}
 #gf-summary-overlay .gs-item{background:#1e293b;border:1px solid #334155;border-radius:1.6vh;padding:2vh 2.5vw;text-align:left;}
 #gf-summary-overlay .gs-num{color:#f59e0b;font-weight:900;font-size:2.6vh;margin-bottom:.6vh;}
 #gf-summary-overlay .gs-sent{font-size:min(3.8vh,2.8vw);font-weight:800;line-height:1.42;margin:.6vh 0;color:#f1f5f9;}
@@ -1066,9 +1069,25 @@ function pickIrregular() {
   return IRREG[idx];
 }
 
+var IRR_DAYLOG_KEY = 'rollcall2405_irregDayLog';
+function loadIrrDayLog(){ try { var o = JSON.parse(localStorage.getItem(IRR_DAYLOG_KEY) || 'null'); return (o && typeof o === 'object' && Array.isArray(o.items)) ? o : {date:'', items:[]}; } catch(e){ return {date:'', items:[]}; } }
+function saveIrrDayLog(o){ try { localStorage.setItem(IRR_DAYLOG_KEY, JSON.stringify(o)); } catch(e){} }
+function irrLogAdd(it){
+  try {
+    var lg = loadIrrDayLog();
+    var td = getTodayKey();
+    if (lg.date !== td) lg = { date: td, items: [] };
+    var has = false;
+    for (var i = 0; i < lg.items.length; i++) if (lg.items[i] && lg.items[i].b === it.b) { has = true; break; }
+    if (!has) lg.items.push({ b: it.b, p: it.p, pp: it.pp, m: it.m || '' });
+    saveIrrDayLog(lg);
+  } catch(e){}
+}
+
 function loadIrrQ() {
   var it = pickIrregular();
   if (!it) { showQuizResult(); return; }
+  irrLogAdd(it);
   irrActive = true;
   irrQueued = false;
 
@@ -5461,6 +5480,21 @@ function showGfSummary(){
         + '<div class="gs-detail" id="gs-rdetail-' + j + '">' + rdetail + '</div>'
         + '<button class="gs-check" onclick="revealGsDetailR(' + j + ')">🔍 核对</button>';
       box.appendChild(rd);
+    }
+  }
+  var ilog = loadIrrDayLog();
+  var iitems = (ilog.date === getTodayKey()) ? ilog.items : [];
+  if (iitems.length) {
+    var ihd = document.createElement('div');
+    ihd.className = 'gs-sec';
+    ihd.textContent = '✍️ 今日检查的不规则动词（' + iitems.length + ' 个）';
+    box.appendChild(ihd);
+    for (var k = 0; k < iitems.length; k++) {
+      var itv = iitems[k];
+      var row = document.createElement('div');
+      row.className = 'gs-irr';
+      row.innerHTML = '<b>' + esc(itv.b) + '</b> → ' + esc(itv.p) + ' / ' + esc(itv.pp) + (itv.m ? ('　<span class="gs-irr-m">' + esc(itv.m) + '</span>') : '');
+      box.appendChild(row);
     }
   }
   document.getElementById('gf-summary-overlay').classList.add('active');
