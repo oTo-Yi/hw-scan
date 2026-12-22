@@ -5289,7 +5289,35 @@ function gfSaveIdx(i){ try { localStorage.setItem(GF_IDX_KEY, String(i)); } catc
 var GF_DONE_KEY = 'rollcall2404_gfPoolDone';
 function gfLoadDone(){ try { var a = JSON.parse(localStorage.getItem(GF_DONE_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch(e){ return []; } }
 function gfSaveDone(a){ try { localStorage.setItem(GF_DONE_KEY, JSON.stringify(a)); } catch(e){} }
+var GF_PLAN_KEY = 'rollcall2404_gfPlan';
+function gfLoadPlan(){ try { var o = JSON.parse(localStorage.getItem(GF_PLAN_KEY) || 'null'); return (o && Array.isArray(o.idxs)) ? o : null; } catch(e){ return null; } }
+function gfSavePlan(p){ try { localStorage.setItem(GF_PLAN_KEY, JSON.stringify(p)); } catch(e){} }
+function gfTomorrowKey(){ var d = new Date(); d.setDate(d.getDate() + 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function gfMakePlan(){
+  try {
+    var p = gfLoadPlan();
+    if (p && p.idxs && p.idxs.length) return;                 /* 已有明天要用的题，不覆盖 */
+    var done = gfLoadDone();
+    var remain = [];
+    for (var i = 0; i < DESCRIBE_EX.length; i++) if (done.indexOf(i) < 0) remain.push(i);
+    if (remain.length < 3) { done = []; remain = []; for (var j = 0; j < DESCRIBE_EX.length; j++) remain.push(j); gfSaveDone(done); }
+    for (var k = remain.length - 1; k > 0; k--) { var r = Math.floor(Math.random() * (k + 1)); var tt = remain[k]; remain[k] = remain[r]; remain[r] = tt; }
+    gfSavePlan({ forDate: gfTomorrowKey(), made: getTodayKey(), idxs: remain.slice(0, 3) });
+  } catch(e) {}
+}
 function gfDrawRandom(pool){
+  try {
+    var p = gfLoadPlan();
+    if (p && p.idxs && p.idxs.length) {
+      var idx = p.idxs.shift();
+      gfSavePlan(p);
+      if (idx >= 0 && idx < pool.length) {
+        var d = gfLoadDone();
+        if (d.indexOf(idx) < 0) { d.push(idx); gfSaveDone(d); }
+        return pool[idx];
+      }
+    }
+  } catch(e) {}
   var done = gfLoadDone().filter(function(i){ return typeof i === 'number' && i >= 0 && i < pool.length; });
   var remain = [];
   for (var i = 0; i < pool.length; i++) if (done.indexOf(i) < 0) remain.push(i);
@@ -5335,8 +5363,48 @@ function gfPrevDayItems(){
   } catch(e){}
   return gfLoadYesterday();
 }
+function gfViewMessages(req){
+  var out = [];
+  try {
+    var today = getTodayKey();
+    var tl = gfLoadLog();
+    var todayItems = (tl.date === today) ? (tl.items || []) : [];
+    var logs = gfLoadLogs();
+    var yk = Object.keys(logs).filter(function(k){ return k < today && logs[k] && logs[k].length; }).sort();
+    var ykey = yk.length ? yk[yk.length - 1] : '';
+    var yItems = ykey ? logs[ykey] : [];
+    var p = gfLoadPlan();
+    var tItems = [];
+    if (p && p.idxs && p.idxs.length && p.forDate && p.forDate > today) tItems = p.idxs.map(function(i){ return DESCRIBE_EX[i]; }).filter(Boolean);
+    var rl = gfLoadRetryLog();
+    var rItems = (rl.date === today) ? (rl.items || []) : [];
+    var il = loadIrrDayLog();
+    var iItems = (il.date === today) ? (il.items || []) : [];
+    var histToday = false;
+    try {
+      var hs = JSON.parse(localStorage.getItem('xuanbisi4_unit2_hist') || '[]');
+      var pre = today.replace(/-/g, '/');
+      for (var hi = 0; hi < hs.length; hi++) { if (String(hs[hi].date || '').indexOf(pre) === 0) { histToday = true; break; } }
+    } catch(e) {}
+    var active = todayItems.length > 0 || rItems.length > 0 || iItems.length > 0 || histToday;
+    function slim(q, ts){
+      q = q || {};
+      return { s: q.s || '', o: q.opts || [], z: q.zh || '', k: q.kind || '', c: q.src || '', t: ts || 0 };
+    }
+    var days = [
+      { day: 'yesterday', date: ykey, items: yItems.map(function(q){ return slim(q, q.ts || 0); }) },
+      { day: 'today', date: today, items: todayItems.map(function(q){ return slim(q, q.ts || 0); }) },
+      { day: 'tomorrow', date: (tItems.length && p && p.forDate) || gfTomorrowKey(), items: tItems.map(function(q){ return slim(q, 0); }) }
+    ];
+    for (var i = 0; i < days.length; i++) {
+      out.push({ cmd: 'gf-data', req: req, active: active, today: today, day: days[i].day, date: days[i].date, items: days[i].items });
+    }
+  } catch(e) {}
+  return out;
+}
 function gfShow(){
   gfRollDay();
+  try { if (gfLoadLog().items.length >= 3) gfMakePlan(); } catch(e) {}
   var gidx = gfLoadIdx();
   var isRetry = false;
   try { isRetry = (loadWrongQ().indexOf(playerName) > -1) || (loadWrongQ().indexOf(pendingName) > -1); } catch(e) {}
@@ -5349,7 +5417,7 @@ function gfShow(){
       var rlog = gfLoadRetryLog();
       var rt = getTodayKey();
       if (rlog.date !== rt) rlog = { date: rt, items: [] };
-      rlog.items.push({ name: playerName || pendingName || '', s: curDescribeEx.s, opts: curDescribeEx.opts, src: curDescribeEx.src, kind: curDescribeEx.kind, zh: curDescribeEx.zh });
+      rlog.items.push({ name: playerName || pendingName || '', s: curDescribeEx.s, opts: curDescribeEx.opts, src: curDescribeEx.src, kind: curDescribeEx.kind, zh: curDescribeEx.zh, ts: Date.now() });
       gfSaveRetryLog(rlog);
     } catch(e) {}
   } else {
@@ -5359,8 +5427,9 @@ function gfShow(){
       var log = gfLoadLog();
       var today = getTodayKey();
       if (log.date !== today) log = { date: today, items: [] };
-      log.items.push({ s: curDescribeEx.s, opts: curDescribeEx.opts, src: curDescribeEx.src, kind: curDescribeEx.kind, zh: curDescribeEx.zh });
+      log.items.push({ s: curDescribeEx.s, opts: curDescribeEx.opts, src: curDescribeEx.src, kind: curDescribeEx.kind, zh: curDescribeEx.zh, ts: Date.now() });
       gfSaveLog(log);
+      if (log.items.length >= 3) gfMakePlan();
     } catch(e) {}
   }
   /* 兜底：昨日复习题等旧数据可能缺少 opts 字段，回退到当前题池的合法题，避免崩溃卡住 */
@@ -5789,7 +5858,7 @@ window.GAOKAO_SAMPLE = "data:audio/mpeg;base64,SUQzBAAAAAABIVRYWFgAAAASAAADbWFqb
   var TOPICS = {'2404':'dshquiz2404-28cb50fef6', '2405':'dshquiz2405-0996be93ce'};
   var cls = (typeof CLS !== 'undefined') ? CLS : '2405';
   var TOPIC = TOPICS[cls] || TOPICS['2405'];
-  var API = 'https://ntfy.sh/' + TOPIC + '/json';
+  var API = 'https://ntfy.envs.net/' + TOPIC + '/json';
   var lastId = null;
   var POLL = 2000;
 
@@ -5847,13 +5916,28 @@ window.GAOKAO_SAMPLE = "data:audio/mpeg;base64,SUQzBAAAAAABIVRYWFgAAAASAAADbWFqb
   function poll(){
     var since = lastId || '10s';
     fetch(API + '?poll=1&since=' + since, {cache:'no-store'})
-      .then(function(r){ if(!r.ok) throw new Error('http '+r.status); return r.json(); })
-      .then(function(res){
-        var msgs = Array.isArray(res) ? res : (res && res.id ? [res] : []);
+      .then(function(r){ if(!r.ok) throw new Error('http '+r.status); return r.text(); })
+      .then(function(txt){
+        var msgs = [];
+        String(txt || '').split('\n').forEach(function(line){
+          line = line.trim(); if(!line) return;
+          try { var o = JSON.parse(line); if(o && o.id) msgs.push(o); } catch(e) {}
+        });
         for(var i=0;i<msgs.length;i++){
           var m = msgs[i];
           if(!m || !m.id || m.id === lastId) continue;
           lastId = m.id;
+          var parsedMsg = null;
+          try { parsedMsg = JSON.parse(m.message); } catch(e) { parsedMsg = null; }
+          if(parsedMsg && parsedMsg.cmd === 'gf-view'){
+            try {
+              var vm = (typeof gfViewMessages === 'function') ? gfViewMessages(parsedMsg.req) : [];
+              for(var z=0; z<vm.length; z++){
+                (function(pl){ fetch('https://ntfy.envs.net/' + TOPIC, {method:'POST', body: JSON.stringify(pl)}).catch(function(){}); })(vm[z]);
+              }
+            } catch(e) {}
+            continue;
+          }
           applyCmd(parseCmd(m.message));
         }
       })
