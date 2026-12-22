@@ -5701,6 +5701,7 @@ window.GAOKAO_SAMPLE = "data:audio/mpeg;base64,SUQzBAAAAAABIVRYWFgAAAASAAADbWFqb
     try { primeSpeech(); } catch (e) {}
     /* 语法日志按日滚动：上一个上课日的题 → 补做复习题（不用等出题才滚动） */
     try { if (typeof gfRollDay === 'function') gfRollDay(); } catch (e) {}
+    try { if (typeof gfPublishView === 'function') gfPublishView(); } catch (e) {}
     /* 上次答错/侯答学生自动弹出，继续补答 */
     try { if (typeof quizAutoReveal === 'function') quizAutoReveal(); } catch (e) {}
   }
