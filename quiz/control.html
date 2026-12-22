@@ -48,34 +48,29 @@ h1{font-size:19px;text-align:center;margin:8px 0 4px}
 </div>
 
 <div class="dayrow" id="dayrow"></div>
-<div id="status">加载配置中…</div>
+<div id="status">加载中…</div>
 <div id="list"></div>
-<button class="refresh" onclick="requestData()">🔄 刷新</button>
-<div class="foot">只有当天进行了竞答，才会显示 昨日 / 今日 / 明日 的内容。</div>
+<button class="refresh" onclick="refresh()">🔄 刷新</button>
+<div class="foot">只有当天进行了竞答，才会显示 昨日 / 今日 / 明日 的内容。<br>教室端竞答时已自动保存，教室页面关掉也可以看。</div>
 
 <script>
 var cfg = null, topics = null, cls = localStorage.getItem('quizCls') || '2405';
-var lastId = null, polling = false, awaiting = null, waitTimer = null;
-var got = {}, active = false, activeKnown = false, loadedReq = null, daySel = 'today';
-var reqSeq = 0;
+var data = null, active = false, daySel = 'today';
+
+function cacheKey(){ return 'gfview_v2_' + cls; }
+function loadCache(){ try { var s = localStorage.getItem(cacheKey()); return s ? JSON.parse(s) : null; } catch(e) { return null; } }
+function saveCache(d){ try { localStorage.setItem(cacheKey(), JSON.stringify(d)); } catch(e) {} }
 
 function todayStr(off){
   var d = new Date(); if (off) d.setDate(d.getDate() + off);
-  var m = d.getMonth() + 1, dd = d.getDate();
-  var w = ['日','一','二','三','四','五','六'][d.getDay()];
-  return m + '-' + dd;
+  return (d.getMonth() + 1) + '-' + d.getDate();
 }
-
-function topicOf(c){ return topics ? topics[c] : null; }
-
-function setCls(c){
-  cls = c; localStorage.setItem('quizCls', c);
-  document.getElementById('c2404').classList.toggle('on', c === '2404');
-  document.getElementById('c2405').classList.toggle('on', c === '2405');
-  lastId = null; got = {}; active = false; activeKnown = false; loadedReq = null;
-  renderDayRow();
-  requestData();
+function fmtTime(ms){
+  if (!ms) return '';
+  var d = new Date(ms);
+  return ('0'+(d.getMonth()+1)).slice(-2) + '-' + ('0'+d.getDate()).slice(-2) + ' ' + ('0'+d.getHours()).slice(-2) + ':' + ('0'+d.getMinutes()).slice(-2);
 }
+function esc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 
 function setStatus(msg, kind){
   var s = document.getElementById('status');
@@ -83,14 +78,24 @@ function setStatus(msg, kind){
   s.className = kind || '';
 }
 
+function setCls(c){
+  cls = c; localStorage.setItem('quizCls', c);
+  document.getElementById('c2404').classList.toggle('on', c === '2404');
+  document.getElementById('c2405').classList.toggle('on', c === '2405');
+  data = loadCache(); active = !!(data && data.active);
+  daySel = 'today';
+  renderDayRow(); renderList();
+  if (data) setStatus('显示上次同步的内容（' + fmtTime(data.savedAt) + '）', '');
+  refresh();
+}
+
 function renderDayRow(){
   var d = {yesterday: todayStr(-1), today: todayStr(0), tomorrow: todayStr(1)};
-  ['yesterday','today','tomorrow'].forEach(function(k){
-    if (got[k] && got[k].date) d[k] = got[k].date.slice(5);
+  if (data && data.days) ['yesterday','today','tomorrow'].forEach(function(k){
+    if (data.days[k] && data.days[k].date) d[k] = data.days[k].date.slice(5);
   });
   var names = {yesterday:'昨日', today:'今日', tomorrow:'明日'};
-  var row = document.getElementById('dayrow');
-  row.innerHTML = ['yesterday','today','tomorrow'].map(function(k){
+  document.getElementById('dayrow').innerHTML = ['yesterday','today','tomorrow'].map(function(k){
     return '<button class="day' + (daySel === k ? ' on' : '') + '" onclick="pickDay(\'' + k + '\')">' + names[k] + '<small>' + d[k] + '</small></button>';
   }).join('');
 }
@@ -99,18 +104,17 @@ function pickDay(k){ daySel = k; renderDayRow(); renderList(); }
 
 function renderList(){
   var el = document.getElementById('list');
-  if (!loadedReq) { el.innerHTML = '<div class="empty">读取中…</div>'; return; }
-  if (!active) {
-    el.innerHTML = '<div class="banner warn">今天还没有进行竞答 → 未激活<br>教室端开始今天的竞答后，这里会自动列出 昨日 / 今日 / 明日 的内容。</div>';
+  if (!data) { el.innerHTML = '<div class="empty">还没有收到教室端的内容</div>'; return; }
+  if (!data.active) {
+    el.innerHTML = '<div class="banner warn">当天还没有进行竞答 → 未激活<br>教室端开始竞答后，这里会自动列出 昨日 / 今日 / 明日 的内容。</div>';
     return;
   }
-  var g = got[daySel];
+  var g = data.days && data.days[daySel];
   var items = (g && g.items) ? g.items : [];
   if (!items.length) {
-    el.innerHTML = '<div class="empty">这一天没有内容' + (daySel === 'yesterday' ? '（昨天没有竞答）' : '') + '</div>';
+    el.innerHTML = '<div class="empty">' + (daySel === 'yesterday' ? '昨日没有内容（那天没有竞答）' : (daySel === 'tomorrow' ? '明日暂无预抽的题' : '今日没有内容')) + '</div>';
     return;
   }
-  // 按时间列举
   var arr = items.map(function(x, i){ return {x:x, i:i}; });
   arr.sort(function(a, b){ return (a.x.t || 0) - (b.x.t || 0) || a.i - b.i; });
   var html = '';
@@ -134,63 +138,46 @@ function renderList(){
   el.innerHTML = html;
 }
 
-function esc(s){
-  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-function requestData(){
+function refresh(){
   if (!topics) return;
-  var t = topicOf(cls);
-  if (!t) { setStatus('还没有配置', 'err'); return; }
-  var req = 'g' + Date.now() + '_' + (++reqSeq);
-  awaiting = req; loadedReq = null; got = {}; activeKnown = false; active = false;
-  renderDayRow(); renderList();
-  setStatus('正在读取教室端内容…', '');
-  fetch('https://ntfy.envs.net/' + t, { method: 'POST', body: JSON.stringify({cmd: 'gf-view', req: req}) })
-    .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); })
-    .catch(function(e){ setStatus('请求发送失败：' + e.message, 'err'); });
-  clearTimeout(waitTimer);
-  waitTimer = setTimeout(function(){
-    if (awaiting === req && loadedReq !== req) setStatus('教室端没有响应 —— 请确认教室电脑上的竞答页面是打开的（并已联网）', 'err');
-  }, 8000);
-}
-
-function handleMsg(m){
-  if (!m || !m.id) return;
-  var o = null;
-  try { o = JSON.parse(m.message); } catch(e) { return; }
-  if (!o || o.cmd !== 'gf-data' || o.req !== awaiting) return;
-  got[o.day] = {date: o.date, items: o.items || []};
-  active = !!o.active; activeKnown = true;
-  if (got.yesterday && got.today && got.tomorrow) {
-    loadedReq = awaiting;
-    clearTimeout(waitTimer);
-    setStatus('已同步 · 教室端 ' + (o.today || '') + ' 的语法练习', 'ok');
-    renderDayRow(); renderList();
-  }
-}
-
-function poll(){
-  if (!topics) { setTimeout(poll, 500); return; }
-  var t = topicOf(cls); if (!t) { setTimeout(poll, 500); return; }
-  var since = lastId || '10s';
-  fetch('https://ntfy.envs.net/' + t + '/json?poll=1&since=' + since, {cache: 'no-store'})
-    .then(function(r){ if (!r.ok) throw new Error('http ' + r.status); return r.text(); })
+  var t = topics[cls]; if (!t) return;
+  fetch('https://ntfy.envs.net/' + t + '/json?poll=1&since=24h', {cache: 'no-store'})
+    .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
     .then(function(txt){
-      var msgs = [];
+      var groups = {}, best = null;
       String(txt || '').split('\n').forEach(function(line){
         line = line.trim(); if (!line) return;
-        try { var o = JSON.parse(line); if (o && o.id) msgs.push(o); } catch(e) {}
+        var m; try { m = JSON.parse(line); } catch(e) { return; }
+        var o; try { o = JSON.parse(m.message || ''); } catch(e) { return; }
+        if (!o || o.cmd !== 'gf-data' || !o.req) return;
+        var g = groups[o.req];
+        if (!g) { g = groups[o.req] = {req: o.req, time: 0, today: o.today, active: o.active, days: {}}; }
+        if ((m.time || 0) > g.time) g.time = m.time || 0;
+        g.today = o.today; g.active = o.active;
+        g.days[o.day] = {date: o.date, items: o.items || []};
+        if (best === null || g.time > groups[best].time) best = o.req;
       });
-      for (var i = 0; i < msgs.length; i++) {
-        var m = msgs[i];
-        if (!m || !m.id || m.id === lastId) continue;
-        lastId = m.id;
-        handleMsg(m);
+      if (best !== null) {
+        var g2 = groups[best];
+        var need = g2.days.today && g2.days.tomorrow;
+        if (need) {
+          var d = {today: g2.today, active: g2.active, savedAt: Date.now(), days: g2.days};
+          data = d; active = d.active; saveCache(d);
+          renderDayRow(); renderList();
+          setStatus('已同步 · 教室端 ' + (d.today || '') + ' · 更新于 ' + fmtTime(d.savedAt), 'ok');
+        } else if (!data) {
+          setStatus('读取到不完整的数据，请刷新重试', 'err');
+        }
+      } else if (data) {
+        setStatus('这次没取到新消息，显示上次同步的内容（' + fmtTime(data.savedAt) + '）', '');
+      } else {
+        setStatus('还没有收到教室端推送的内容 —— 教室端完成竞答后这里才有内容。', '');
       }
     })
-    .catch(function(){})
-    .then(function(){ setTimeout(poll, 2000); });
+    .catch(function(e){
+      if (data) setStatus('网络不通，显示上次同步的内容（' + fmtTime(data.savedAt) + '）', '');
+      else setStatus('读取失败：' + e.message, 'err');
+    });
 }
 
 fetch('quiz-config.json?t=' + Date.now(), {cache: 'no-store'})
@@ -199,12 +186,11 @@ fetch('quiz-config.json?t=' + Date.now(), {cache: 'no-store'})
     cfg = c;
     topics = c.units[c.units.length - 1].classes;
     setCls(cls);
-    setStatus('已连接 · 正在读取…', '');
-    if (!polling) { polling = true; poll(); }
+    setInterval(refresh, 20000);
   })
   .catch(function(e){ setStatus('加载配置失败：' + e.message, 'err'); });
 
-renderDayRow();
+document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible') refresh(); });
 </script>
 </body>
 </html>

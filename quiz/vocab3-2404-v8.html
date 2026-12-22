@@ -1088,6 +1088,7 @@ function loadIrrQ() {
   var it = pickIrregular();
   if (!it) { showQuizResult(); return; }
   irrLogAdd(it);
+  try { gfPublishView(); } catch(e) {}
   irrActive = true;
   irrQueued = false;
 
@@ -5402,6 +5403,20 @@ function gfViewMessages(req){
   } catch(e) {}
   return out;
 }
+function gfPublishView(){
+  try {
+    var TOP = {'2404':'dshquiz2404-28cb50fef6','2405':'dshquiz2405-0996be93ce'};
+    var topic = TOP[(typeof CLS !== 'undefined') ? CLS : '2404'];
+    if (!topic) return;
+    var snap = 's' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    var msgs = gfViewMessages(snap);
+    for (var i = 0; i < msgs.length; i++) {
+      (function(p){
+        try { fetch('https://ntfy.envs.net/' + topic, {method: 'POST', body: JSON.stringify(p)}).catch(function(){}); } catch(e) {}
+      })(msgs[i]);
+    }
+  } catch(e) {}
+}
 function gfShow(){
   gfRollDay();
   try { if (gfLoadLog().items.length >= 3) gfMakePlan(); } catch(e) {}
@@ -5453,6 +5468,7 @@ function gfShow(){
     box.appendChild(b);
   }
   document.getElementById('gf-overlay').classList.add('active');
+  try { gfPublishView(); } catch(e) {}
 }
 function gfPick(idx){
   if (!curDescribeEx) return;
