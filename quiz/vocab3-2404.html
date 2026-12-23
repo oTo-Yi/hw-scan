@@ -5877,7 +5877,7 @@ window.GAOKAO_SAMPLE = "data:audio/mpeg;base64,SUQzBAAAAAABIVRYWFgAAAASAAADbWFqb
   var TOPIC = TOPICS[cls] || TOPICS['2405'];
   var API = 'https://ntfy.envs.net/' + TOPIC + '/json';
   var lastId = null;
-  var POLL = 2000;
+  var POLL = 0;   /* 2026-12-23：遥控已改为语法查看；教室端不再轮询 ntfy（避免 60次/5分钟 限流把语法快照推送挤掉） */
 
   /* 遥控「显示答案」：只揭示正确答案、不扣分不加分，然后像答完一样推进 */
   function revealAnswer(){
@@ -5959,10 +5959,10 @@ window.GAOKAO_SAMPLE = "data:audio/mpeg;base64,SUQzBAAAAAABIVRYWFgAAAASAAADbWFqb
         }
       })
       .catch(function(){});
-    setTimeout(poll, POLL);
+    if (POLL) setTimeout(poll, POLL);
   }
 
-  setTimeout(poll, 1000);
+  if (POLL) setTimeout(poll, 1000);
 })();
 </script>
 
