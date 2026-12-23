@@ -157,17 +157,23 @@ function refresh(){
         g.days[o.day] = {date: o.date, items: o.items || []};
         if (best === null || g.time > groups[best].time) best = o.req;
       });
-      if (best !== null) {
-        var g2 = groups[best];
-        var need = g2.days.today && g2.days.tomorrow;
-        if (need) {
-          var d = {today: g2.today, active: g2.active, savedAt: Date.now(), days: g2.days};
-          data = d; active = d.active; saveCache(d);
-          renderDayRow(); renderList();
-          setStatus('已同步 · 教室端 ' + (d.today || '') + ' · 更新于 ' + fmtTime(d.savedAt), 'ok');
-        } else if (!data) {
-          setStatus('读取到不完整的数据，请刷新重试', 'err');
-        }
+      var ids = Object.keys(groups).sort(function(a,b){ return groups[b].time - groups[a].time; });
+      var chosen = null;
+      for (var ci = 0; ci < ids.length; ci++) {
+        if (groups[ids[ci]].days && groups[ids[ci]].days.today) { chosen = groups[ids[ci]]; break; }
+      }
+      if (chosen) {
+        var days = {};
+        Object.keys(chosen.days).forEach(function(k){ days[k] = chosen.days[k]; });
+        // 缺的天（比如最新快照只发了 yesterday 就断了）用更早的快照补
+        ids.forEach(function(id){
+          var gg = groups[id];
+          Object.keys(gg.days).forEach(function(k){ if (!days[k]) days[k] = gg.days[k]; });
+        });
+        var d = {today: chosen.today, active: chosen.active, savedAt: Date.now(), days: days};
+        data = d; active = d.active; saveCache(d);
+        renderDayRow(); renderList();
+        setStatus('已同步 · 教室端 ' + (d.today || '') + ' · 更新于 ' + fmtTime(d.savedAt), 'ok');
       } else if (data) {
         setStatus('这次没取到新消息，显示上次同步的内容（' + fmtTime(data.savedAt) + '）', '');
       } else {
